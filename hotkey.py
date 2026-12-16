@@ -26,7 +26,6 @@ MOD_NOREPEAT = 0x4000
 WM_HOTKEY = 0x0312
 
 HOTKEY_ID_BASE = 0xA000   # 应用自定义热键 id 的起点
-LAST_ERROR_ALREADY_REGISTERED = 1409
 
 user32 = ctypes.windll.user32
 user32.RegisterHotKey.argtypes = [wintypes.HWND, ctypes.c_int, wintypes.UINT,

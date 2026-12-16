@@ -5,7 +5,7 @@
 唤起截图、改默认保存行为、管理取色板历史。
 """
 
-from PyQt5.QtCore import QSize, Qt
+from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QColor, QIcon, QPixmap
 from PyQt5.QtWidgets import (
     QAbstractItemView,

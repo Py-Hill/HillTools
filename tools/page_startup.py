@@ -655,9 +655,9 @@ class StartupPage(QWidget):
 
         menu = QMenu(self)
         if self.current_enabled() is False:
-            toggle = menu.addAction("恢复启用", self.restore_selected)
+            menu.addAction("恢复启用", self.restore_selected)
         else:
-            toggle = menu.addAction("禁用", self.disable_selected)
+            menu.addAction("禁用", self.disable_selected)
 
         menu.addSeparator()
         menu.addAction("在资源管理器中定位", self.open_location)

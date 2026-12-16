@@ -58,8 +58,10 @@ def values(text, root, limit=0):
     return [item["value"] for item in run(text, root, limit)]
 
 
-def error_of(text, root={}):
+def error_of(text, root=None):
     """执行查询并取回错误信息；没报错返回空串。"""
+    if root is None:
+        root = {}
     try:
         jsonata_lite.run_query(text, root)
     except jsonata_lite.QueryError as error:

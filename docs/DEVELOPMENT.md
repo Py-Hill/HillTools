@@ -113,6 +113,17 @@ py -3.12 -m venv venv
 .\venv\Scripts\python.exe tests\test_maintenance.py
 ```
 
+### 静态检查
+
+```bat
+:: 已安装 Ruff 时（见 requirements-dev.txt）
+.\venv\Scripts\python.exe -m ruff check .
+:: 或通过 uv 临时运行
+uv tool run ruff check .
+```
+
+`ruff.toml` 仅启用高价值的 `F`（未定义名称、未使用导入 / 变量等）与 `B006`（可变默认参数）规则。主题模块的颜色由 `_export_colors()` 在运行时导出，因此只对 `app_theme.py` 的 `F821` 做了定向放行。
+
 ### 覆盖范围
 
 - **全量页面回归**：逐页构造全部 35 个工具，触发 `do_*` / `to_*` 动作，校验 MD5、SM4、Rabbit RFC 4503、JSON 查询、curl、URL、时间戳、正则等向量；
@@ -124,7 +135,7 @@ py -3.12 -m venv venv
 
 ### CI
 
-`.github/workflows/syntax.yml` 会在 push / pull request 时用 Python 3.12 对源码与测试执行 `compileall` 语法检查。完整 GUI 测试依赖 Windows 桌面与较重依赖，建议在本地或自托管 Windows Runner 中执行。
+`.github/workflows/syntax.yml` 会在 push / pull request 时用 Python 3.12 对源码与测试执行 `compileall` 语法检查，并运行 `ruff check .`。完整 GUI 测试依赖 Windows 桌面与较重依赖，建议在本地或自托管 Windows Runner 中执行。
 
 ## 界面开发注意事项
 
@@ -161,6 +172,7 @@ build.bat
 ## 发布前检查清单
 
 - [ ] `.\venv\Scripts\python.exe tests\run_all.py` 全部通过；
+- [ ] `ruff check .` 通过（配置见 `ruff.toml`）；
 - [ ] 检查 `git status`，确认没有 `data/`、`venv/`、`dist/`、`build/`、`.reviews/`、`.internal/` 或报告文件；
 - [ ] README 截图使用合成数据，不含真实路径、用户名、Token、Cookie、私钥或业务数据；
 - [ ] 新增或修改功能已同步 `README.md` / `docs/TOOLS.md` / `CHANGELOG.md`；

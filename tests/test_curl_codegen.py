@@ -10,14 +10,12 @@ data=+字符串 是原样按字节发）。其余语言没有这个区分，发�
     venv\\Scripts\\python.exe tests\\test_curl_codegen.py
 """
 
-import ast
 import os
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from tools import crawler_core as core
 from tools import curl_codegen as cg
 
 PASS = []

@@ -150,10 +150,6 @@ LIGHT_COLORS = {
     "COLOR_TERMINAL_ACCENT": "#ffad8f",
 }
 
-# 调色板里所有键名。apply_theme 按它逐个写入模块常量 ——
-# 写死在列表里，两套调色板少一个键就会 KeyError，等于一道自检。
-COLOR_NAMES = tuple(DARK_COLORS)
-
 # 当前主题。
 _current_theme = THEME_DARK
 

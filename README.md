@@ -222,6 +222,9 @@ JSON 格式化、加解密、编码嗅探等无共享状态的工具可以随意
 .\venv\Scripts\python.exe tests\regress_all.py
 .\venv\Scripts\python.exe tests\test_theme_contrast.py
 .\venv\Scripts\python.exe tests\test_cli.py
+
+:: 可选静态检查（使用 uv；也可在安装 requirements-dev.txt 后直接运行 ruff check .）
+uv tool run ruff check .
 ```
 
 测试覆盖：
@@ -229,6 +232,8 @@ JSON 格式化、加解密、编码嗅探等无共享状态的工具可以随意
 - 逐页驱动 35 个工具并校验算法向量（`tests/regress_all.py`）；
 - JSONata 风格查询引擎、curl 转代码、CLI、剪贴板 / 收藏夹存储、数据迁移、主题对比度、界面动效、对比页面、UAC 回传、逆向数据层等；
 - 跨进程单实例锁与 35 个工具 CLI 单启审计。
+
+静态检查启用 Ruff 的未定义名称、未使用导入 / 变量、语法错误与可变默认参数规则；`app_theme.py` 的运行时主题色导出在 `ruff.toml` 中做了定向说明。
 
 开发环境、架构说明、新增工具步骤、打包注意事项见 **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)**。
 
@@ -266,7 +271,9 @@ HillTools/
 ├─ setup_venv.py           创建隔离环境并自检
 ├─ setup_cli.py            安装 / 卸载 ht 命令
 ├─ build.bat               PyInstaller 打包脚本
-└─ requirements.txt        固定版本依赖清单
+├─ ruff.toml               静态检查配置
+├─ requirements.txt        固定版本运行时依赖
+└─ requirements-dev.txt    开发期静态检查工具
 ```
 
 ## 参与贡献

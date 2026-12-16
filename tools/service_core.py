@@ -54,13 +54,6 @@ START_TYPE_CONST = {
     "disabled": 4,    # SERVICE_DISABLED
 }
 
-# 状态 -> 显示颜色语义
-STATUS_KINDS = {
-    "运行中": "ok",
-    "已停止": "dim",
-    "已暂停": "warn",
-}
-
 # 停掉会明显影响系统的服务，操作前额外警告
 RISKY_SERVICES = {
     "Winmgmt": "WMI 服务，本工具的硬件信息采集依赖它",
@@ -305,7 +298,7 @@ def stop_service(name, timeout=25):
     if handle is None:
         return False, error
     try:
-        status = win32service.ControlService(handle, win32service.SERVICE_CONTROL_STOP)
+        win32service.ControlService(handle, win32service.SERVICE_CONTROL_STOP)
         # 有些服务会拒绝停止，ControlService 会抛异常
     except pywintypes.error as error:
         return False, control_error_hint(error)

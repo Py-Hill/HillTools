@@ -241,10 +241,6 @@ CLIPBOARD_MAX_CHOICES = [50, 100, 200, 500, 1000]   # 可选上限
 CLIPBOARD_MAX_TEXT = 100000        # 单条文本上限，超出截断，防超大内容拖垮界面
 CLIPBOARD_PREVIEW_CHARS = 400      # 列表里每条预览多少字符
 CLIPBOARD_THUMB_SIZE = 46          # 列表里图片缩略图边长（像素）
-# 多开窗口时共用同一份存档，这两个值配合 app_utils.DataLock 保证写不坏：
-CLIPBOARD_LOCK_NAME = "clipboard"        # 跨进程锁的名字
-CLIPBOARD_IMAGE_MIN_AGE_S = 600          # 清扫图片时跳过这么新以内的文件（秒）
-                                         # 别的窗口刚复制完图片还没落盘，删了那边就空了
 
 # ---------------- 批量重命名 ----------------
 RENAME_MAX_FILES = 5000            # 一次最多处理多少个文件
@@ -257,7 +253,6 @@ QRCODE_EC_LEVELS = ["L（7%）", "M（15%）", "Q（25%）", "H（30%）"]
 QRCODE_EC_KEYS = ["l", "m", "q", "h"]
 QRCODE_COLOR = "#15171c"           # 前景色（深色主题下二维码仍用深色，保证可扫）
 QRCODE_BG = "#ffffff"              # 背景色必须浅，否则扫码器识别率骤降
-QRCODE_MAX_CHARS = 2000            # 超过这个长度提示用短链
 
 # ---------------- 端口与连接 ----------------
 PORT_REFRESH_MS = 3000             # 连接列表刷新间隔
@@ -297,8 +292,6 @@ GLOBAL_HOTKEYS = {
 # ---------------- 加解密默认参数 ----------------
 CRYPTO_DEFAULT_KEY = "1234567890123456"
 CRYPTO_DEFAULT_IV = "1234567890123456"
-CRYPTO_DEFAULT_SALT = ""          # 留空表示不使用 salt，按原始 key 处理
-CRYPTO_RE_IGNORE_CASE = True      # 正则校验默认忽略大小写
 
 # ---------------- 导航结构 ----------------
 # groups 为 None 表示这一节是平铺按钮；否则是可折叠的二级分组（标题 -> 工具）

@@ -338,9 +338,6 @@ def lower_current_thread_priority():
         pass
 
 
-UI_SIGNALS = None
-
-
 class TaskManagerPage(QWidget):
     """进程查看 / 搜索 / 一键结束。"""
 

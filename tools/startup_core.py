@@ -11,7 +11,6 @@
 
 import json
 import os
-import shutil
 import subprocess
 import sys
 import time
@@ -779,24 +778,6 @@ HIVE_BY_TAG = {
 
 def hive_of(location):
     return HIVE_BY_TAG.get(location)
-
-
-def run_schtasks(args, timeout=20):
-    """调 schtasks 并返回 (返回码, 输出)。"""
-    startupinfo = None
-    if hasattr(subprocess, "STARTUPINFO"):
-        startupinfo = subprocess.STARTUPINFO()
-        startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-    try:
-        proc = subprocess.run(
-            ["schtasks"] + args, stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT, timeout=timeout,
-            startupinfo=startupinfo,
-        )
-        output = proc.stdout.decode("gbk", errors="ignore").strip()
-        return proc.returncode, output
-    except Exception as error:
-        return -1, str(error)
 
 
 def open_location(item):

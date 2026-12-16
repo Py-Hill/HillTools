@@ -25,14 +25,6 @@ STATUS_NAMES = {
     psutil.CONN_NONE: "无状态",
 }
 
-# 状态 -> 显示颜色（走主题里的语义色）
-STATUS_KINDS = {
-    "监听中": "ok",
-    "已建立": "accent",
-    "等待关闭": "dim",
-    "无状态": "dim",
-}
-
 # 常见端口 -> 用途，用于「这个端口是干什么的」的提示
 COMMON_PORTS = {
     20: "FTP 数据", 21: "FTP 控制", 22: "SSH", 23: "Telnet", 25: "SMTP",

@@ -85,9 +85,6 @@ class Bookmark:
             return self.title.strip()
         return host_of(self.url) or self.url or "未命名收藏"
 
-    def display_category(self):
-        return self.category.strip() or "未分类"
-
     def to_dict(self):
         return {
             "bookmark_id": self.bookmark_id,

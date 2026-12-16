@@ -7,7 +7,6 @@ JS格式化 / HTML格式化 / HTML渲染
 
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (
-    QApplication,
     QButtonGroup,
     QHBoxLayout,
     QLabel,

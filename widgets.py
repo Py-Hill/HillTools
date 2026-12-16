@@ -39,7 +39,6 @@ from PyQt5.QtWidgets import (
     QTreeWidgetItem,
     QVBoxLayout,
     QWidget,
-    QWidgetItem,
 )
 
 import app_theme

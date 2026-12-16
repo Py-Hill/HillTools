@@ -376,7 +376,6 @@ class ContextMenuPage(QWidget):
         if table is not None:
             self.fill_table(table, self.rows)
 
-        total = len(self.entries) + len(self.disabled)
         # 徽标里报的是"行数"而不是原始条目数 —— 合并之后用户看到的行
         # 才是他心里的"项数"。
         text = "%d 项" % len(self.collect_rows())

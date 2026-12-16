@@ -47,7 +47,6 @@ class QrcodePage(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.pixmap = None
-        self.last_text = ""
         self.render_timer = QTimer(self)
         self.render_timer.setSingleShot(True)
         self.render_timer.setInterval(220)   # 输入时别每敲一个字就重绘
@@ -260,7 +259,6 @@ class QrcodePage(QWidget):
             refresh_badge(self.info_badge, "等待输入")
             self.save_button.setEnabled(False)
             self.copy_button.setEnabled(False)
-            self.last_text = ""
             return
 
         try:
@@ -286,7 +284,6 @@ class QrcodePage(QWidget):
         pixmap = QPixmap()
         pixmap.loadFromData(data, "PNG")
         self.pixmap = pixmap
-        self.last_text = text
         self.preview.setPixmap(pixmap.scaled(
             300, 300, Qt.KeepAspectRatio, Qt.SmoothTransformation))
 

@@ -26,16 +26,6 @@ SECTION_FLAGS = [
     (0x80000000, "W", "可写"),
 ]
 
-# 常见节的预期权限。实际权限与这里不符时值得留意
-# （比如 .text 变成 RWX，通常是加壳或运行时自修改代码）。
-EXPECTED_SECTION_FLAGS = {
-    ".text": "RX",
-    ".data": "RW",
-    ".rdata": "R",
-    ".rsrc": "R",
-    ".reloc": "R",
-}
-
 # 入口点落在这些节里算正常；落在别处（尤其 .data / 新加的节）要留意
 CODE_SECTION_NAMES = (".text", "CODE", ".code")
 

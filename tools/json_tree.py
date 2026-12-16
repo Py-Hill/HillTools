@@ -375,18 +375,6 @@ class JsonCodeDelegate(QStyledItemDelegate):
         index = max(0, min(index, len(widths)))
         return body_left + sum(widths[:index])
 
-        """绘制「复制路径 | 复制节点  路径: [...]」，并记录可点区域。"""
-        hits = []
-        painter.setFont(self.hint_font)
-        for text, color, clickable in self.hint_segments(line):
-            painter.setPen(QColor(color))
-            painter.drawText(x, baseline, text)
-            width = self.hint_metrics.horizontalAdvance(text)
-            if clickable:
-                hits.append((x, x + width, text))
-            x += width
-        self.view.set_hover_hits(hits, option.rect.top(), option.rect.bottom())
-
     def draw_triangle(self, painter, x, center_y, expanded):
         painter.setPen(Qt.NoPen)
         painter.setBrush(QBrush(QColor(app_theme.COLOR_JSON_INDEX)))
@@ -1227,9 +1215,6 @@ class JsonTreeView(QWidget):
         item = self.tree.currentItem()
         return item.data(0, Qt.UserRole) if item is not None else None
 
-    # 兼容旧调用名
-    current_node = current_line
-
     def on_selection_changed(self):
         line = self.current_line()
         if line is None:
@@ -1256,9 +1241,6 @@ class JsonTreeView(QWidget):
         self.sel_caret = None
         self.sel_dragging = False
         self.tree.viewport().update()
-
-    def has_text_selection(self):
-        return self.selected_text() != ""
 
     def visible_rows(self):
         """当前展开状态下可见的行，按屏幕顺序。跨行选择要靠它判断谁在前。"""
@@ -1522,13 +1504,6 @@ class JsonTreeView(QWidget):
             bar.setValue(bar.value() - LINE_HEIGHT)
         elif y > viewport_rect.bottom():
             bar.setValue(bar.value() + LINE_HEIGHT)
-
-    def extend_selection_to(self, dot):
-        """把光标端挪到 dot（键盘 Shift+方向键用）。"""
-        if self.sel_anchor is None:
-            self.sel_anchor = dot
-        self.sel_caret = dot
-        self.tree.viewport().update()
 
     def select_whole_line(self, item):
         """整行选中（三击、或 Ctrl+A 在单行内）。"""

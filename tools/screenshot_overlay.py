@@ -809,7 +809,6 @@ class CaptureOverlay(QWidget):
         if image is None:
             return
         directory = core.default_save_dir()
-        os_path = None
         path, _ = QFileDialog.getSaveFileName(
             self, "保存截图", os.path.join(directory, core.suggest_filename()),
             "PNG 图片 (*.png);;JPEG 图片 (*.jpg)",
@@ -865,7 +864,7 @@ class CaptureOverlay(QWidget):
         box.setText("要怎么处理这张截图？")
         save_button = box.addButton("保存到本地", QMessageBox.AcceptRole)
         copy_button = box.addButton("复制到剪贴板", QMessageBox.ActionRole)
-        discard_button = box.addButton("丢弃", QMessageBox.RejectRole)
+        box.addButton("丢弃", QMessageBox.RejectRole)
         box.exec_()
         clicked = box.clickedButton()
         if clicked is save_button:

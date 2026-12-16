@@ -1,5 +1,5 @@
-# 文本文件在仓库中统一存为 LF；检出时由 Git 根据平台和属性转换。
-* text=auto
+# 文本文件统一为 LF；只有 .bat 强制 CRLF。
+* text=auto eol=lf
 
 # .bat 必须用 CRLF 行尾存储。
 #

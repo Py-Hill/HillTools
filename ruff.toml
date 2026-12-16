@@ -1,0 +1,11 @@
+target-version = "py312"
+line-length = 120
+extend-exclude = ["venv", "build", "dist", "data", ".reviews", ".internal"]
+
+[lint]
+# 先只启用高价值的错误检查，避免一次性引入大量纯风格改动。
+select = ["F", "B006"]
+
+[lint.per-file-ignores]
+# 主题颜色由 _export_colors() 在运行时写入模块全局，Ruff 无法静态推断。
+"app_theme.py" = ["F821"]

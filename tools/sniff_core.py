@@ -114,13 +114,6 @@ CURATED_ENCODINGS = frozenset(COMMON_ENCODINGS + [
     "cp950", "iso-8859-2", "iso-8859-5", "iso-8859-15", "windows-1251",
 ])
 
-# 可选的编码列表（界面上按这个顺序展示）
-SELECTABLE_ENCODINGS = [
-    "自动识别"] + COMMON_ENCODINGS + [
-    "gbk", "gb2312", "utf-8-sig", "ascii", "cp936", "cp950", "cp932",
-    "euc-jp", "iso-8859-2", "iso-8859-5", "iso-8859-15", "windows-1251",
-]
-
 # BOM 表：顺序要从长到短，否则 UTF-32 的 BOM 会被 UTF-16 抢先匹配。
 # 每个 BOM 前 2 字节都是 FF FE 或 FE FF，UTF-16 排在前面必然误判。
 #
@@ -139,19 +132,15 @@ BOM_TABLE = [
 SNIFF_PREFIX_BYTES = 4096
 
 # 解码质量阈值：坏字节占比超过多少就判定「这个编码不合适」
-BAD_RATIO_OK = 0.0          # 一个坏字节都没有
 BAD_RATIO_WARN = 0.02       # 2% 以内算勉强能用
 
 # 解出来的文本里「汉字/假名/谚文/字母数字」至少要占这么多，才算真的解通了。
 # 用它挡掉「无坏字节但全是标点」的假阳性。
 MEANINGFUL_RATIO_MIN = 0.35
 
-# 解出来不到这个长度，就按「短样本」处理：分数不可靠，改用候选表顺序裁决。
-SHORT_SAMPLE_CHARS = 40
-
 # 语系判定所需的最少字符数。低于这个数，「假名占 50%」之类完全可能是
 # 巧合（4 字节的 GBK「测试」用 euc-kr 能解成两个谚文），加了分反而是噪声。
-# 这个阈值比 SHORT_SAMPLE_CHARS 低：10 个假名已经足够说明是日文了。
+# 10 个假名已经足够说明是日文了。
 SCRIPT_MIN_CHARS = 10
 
 # 「咬得很紧」的分数带宽：差距在这个比例以内就认为是平手
@@ -725,31 +714,6 @@ def sniff(data, max_candidates=app_config.SNIFF_MAX_CANDIDATES):
     return result
 
 
-def guess_utf16_or_32(data):
-    """按 NUL 分布猜 UTF-16/32 的具体字节序。返回 (编码, 显示名) 或 None。"""
-    sample = data[:4096]
-    if len(sample) < 8:
-        return None
-    pairs = len(sample) // 2
-    odd_nulls = sum(1 for i in range(1, len(sample), 2) if sample[i] == 0)
-    even_nulls = sum(1 for i in range(0, len(sample) - 1, 2) if sample[i] == 0)
-    if pairs:
-        if odd_nulls / pairs > 0.7:
-            return "utf-16-le", "UTF-16 LE"
-        if even_nulls / pairs > 0.7:
-            return "utf-16-be", "UTF-16 BE"
-    quads = len(sample) // 4
-    if quads:
-        for offset, encoding, label in ((0, "utf-32-le", "UTF-32 LE"),
-                                        (3, "utf-32-be", "UTF-32 BE")):
-            hits = sum(1 for index in range(quads)
-                       if sample[index * 4 + offset] != 0
-                       and sample[index * 4 + (3 - offset)] == 0)
-            if hits / quads > 0.7:
-                return encoding, label
-    return None
-
-
 def _build_candidates(data, forced, max_candidates):
     """打分并排序候选编码。
 
@@ -1148,20 +1112,3 @@ def byte_statistics(data):
         ("信息熵", "%.3f / 8.000（越接近 8 越像加密或压缩）" % entropy),
         ("去重后的字节种类", "%d / 256" % len(counts)),
     ]
-
-
-def compare_decodings(data, encodings, sample_chars=300):
-    """按多个编码各解一段，供界面对比。返回 [{encoding,label,text,bad}]。"""
-    rows = []
-    for name in encodings:
-        text, quality = decode_quality(data, name)
-        if text is None:
-            continue
-        rows.append({
-            "encoding": name,
-            "label": _encoding_label(name),
-            "text": text[:sample_chars],
-            "bad": quality["bad"],
-            "bad_ratio": quality["bad_ratio"],
-        })
-    return rows

@@ -17,7 +17,6 @@ from PyQt5.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QLabel,
-    QLineEdit,
     QTableWidget,
     QTabWidget,
     QVBoxLayout,
@@ -26,14 +25,11 @@ from PyQt5.QtWidgets import (
 
 import app_theme
 from tools import pe_core
-from tools.panel_base import CodeEdit, make_badge, refresh_badge
+from tools.panel_base import make_badge, refresh_badge
 from widgets import Card, KeyValueTree, PageHeader, make_item
 
 # 概览卡片显示哪几项（从 basic 里挑）
 OVERVIEW_KEYS = ("文件格式", "目标架构", "子系统", "文件大小", "编译时间")
-
-# 可疑特征的级别 -> 徽标样式
-FINDING_BADGES = {"可疑": "danger", "注意": "warn", "正常": "ok"}
 
 
 class PeInfoPage(QWidget):

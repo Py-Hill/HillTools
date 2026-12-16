@@ -1568,7 +1568,6 @@ def timestamp_to_datetime(value, unit="s", timezone_offset=None):
         number /= 1000.0
 
     if not (TIMESTAMP_MIN <= number <= TIMESTAMP_MAX):
-        auto = text
         if unit == "s" and abs(float(text)) > TIMESTAMP_MAX:
             return timestamp_to_datetime(text, "ms", timezone_offset)
         raise ValueError(

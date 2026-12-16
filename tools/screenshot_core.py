@@ -13,7 +13,7 @@ import os
 import time
 
 from PyQt5.QtCore import QBuffer, QIODevice, QRect, Qt
-from PyQt5.QtGui import QColor, QImage, QPainter
+from PyQt5.QtGui import QImage, QPainter
 from PyQt5.QtWidgets import QApplication
 
 import app_config
@@ -259,15 +259,3 @@ def save_image(image, path):
     if not image.save(path, image_format):
         raise OSError("写入图片失败：%s" % path)
     return path
-
-
-# ---------------- 文字排版 ----------------
-def draw_text_block(painter, text, position, color, size):
-    """在标注层上写字。用默认字体，保证中文不出方块。"""
-    from PyQt5.QtGui import QFont
-
-    font = QFont()
-    font.setPointSize(size)
-    painter.setFont(font)
-    painter.setPen(QColor(color))
-    painter.drawText(position, text)

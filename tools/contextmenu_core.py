@@ -73,9 +73,6 @@ MENU_GROUPS = [
     },
 ]
 
-# 「新建」菜单是另一套机制：每种可新建的文件类型在 .<扩展名>\ShellNew 下声明
-SHELLNEW_ROOT = r"Directory\Background\ShellNew"
-
 GROUP_BY_KEY = {group["key"]: group for group in MENU_GROUPS}
 
 
@@ -525,16 +522,6 @@ def _apply_results(operations):
             results.append({"ok": ok, "error": error})
         return True, "", results
     return startup_core._run_elevated_raw(operations)
-
-
-def disable(entry, disabled_list):
-    """禁用一条右键菜单项，返回 (成功, 错误信息)。"""
-    return disable_many([entry], disabled_list)
-
-
-def enable(entry, disabled_list):
-    """恢复一条右键菜单项。"""
-    return enable_many([entry], disabled_list)
 
 
 def disable_many(entries, disabled_list):

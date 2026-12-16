@@ -22,7 +22,7 @@ from cryptography.hazmat.primitives.asymmetric import (
     padding,
     rsa,
 )
-from cryptography.x509.oid import ExtensionOID, NameOID
+from cryptography.x509.oid import NameOID
 
 # 各种 PEM 的 -----BEGIN XXX----- 标记
 PEM_MARKERS = {
@@ -573,20 +573,6 @@ def export_private_pem(private_key, password=None, encrypted=False):
         serialization.Encoding.PEM,
         serialization.PrivateFormat.PKCS8,
         encryption).decode("utf-8")
-
-
-def key_matches_cert(private_key, cert):
-    """私钥与证书是否配对：比对公钥的 DER 是否一致。"""
-    try:
-        cert_key = cert.public_key().public_bytes(
-            serialization.Encoding.DER,
-            serialization.PublicFormat.SubjectPublicKeyInfo)
-        priv_key = private_key.public_key().public_bytes(
-            serialization.Encoding.DER,
-            serialization.PublicFormat.SubjectPublicKeyInfo)
-    except Exception as error:
-        raise CertError("比对失败：%s" % error)
-    return cert_key == priv_key
 
 
 # ============================================================
