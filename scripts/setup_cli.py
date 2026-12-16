@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
-"""把 bin\\ 目录加进用户环境变量 PATH，之后就能在任意目录敲 ht。
+r"""把 bin\ 目录加进用户环境变量 PATH，之后就能在任意目录敲 ht。
 
 用法：
-    python setup_cli.py              安装（幂等，重复运行不会重复添加）
-    python setup_cli.py --uninstall  卸载
+    python scripts\setup_cli.py              安装（幂等，重复运行不会重复添加）
+    python scripts\setup_cli.py --uninstall  卸载
 
 只改 HKEY_CURRENT_USER，不需要管理员权限。安装前会把原 PATH 备份到
-项目根目录 data\\path_backup.txt（已存在就不覆盖，保住最初那一份）。
+项目根目录 data\path_backup.txt（已存在就不覆盖，保住最初那一份）。
 
 装完**必须新开一个 cmd 窗口**才生效：cmd.exe 不响应 WM_SETTINGCHANGE，
 它用的是自己启动时那份环境变量副本，这个没法绕过。
@@ -18,10 +18,13 @@ import sys
 import winreg
 from ctypes import wintypes
 
+# ---------------- 配置区（值直接写死为最终值） ----------------
+PROJECT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if PROJECT_DIR not in sys.path:
+    sys.path.insert(0, PROJECT_DIR)
+
 import app_config
 
-# ---------------- 配置区（值直接写死为最终值） ----------------
-PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
 SHIM_DIR = os.path.join(PROJECT_DIR, "bin")
 SHIM_FILE = os.path.join(SHIM_DIR, "ht.bat")
 ENV_KEY = "Environment"                     # HKCU 下的子键
@@ -205,7 +208,7 @@ def main():
     if "--uninstall" in sys.argv[1:]:
         return uninstall()
     if [arg for arg in sys.argv[1:] if arg.startswith("-")]:
-        print("用法：python setup_cli.py [--uninstall]")
+        print("用法：python scripts\\setup_cli.py [--uninstall]")
         return 2
     return install()
 

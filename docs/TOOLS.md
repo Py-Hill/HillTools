@@ -346,6 +346,6 @@ OCR 语言取决于 Windows 已安装的语言包；多屏 DPI 不一致时按�
 | `data/contextmenu_disabled.json` | 已关闭右键菜单的注册表备份 |
 | `data/screenshot.json`、`data/palette.json` | 截图设置与取色记录 |
 | `data/skills.json`、`data/skill_paths/` | Skills 存档与可复制的 Skill 目录 |
-| `data/path_backup.txt` | `setup_cli.py` 首次修改前的用户 PATH 备份 |
+| `data/path_backup.txt` | `scripts/setup_cli.py` 首次修改前的用户 PATH 备份 |
 
 迁移或备份 HillTools 时，退出程序后复制整个 `data/` 目录即可。旧版 `%APPDATA%\HillTools` 会自动迁移，详见 README。

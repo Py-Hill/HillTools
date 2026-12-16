@@ -1,6 +1,6 @@
 @echo off
 rem HillTools command line launcher.
-rem setup_cli.py adds this folder to the user PATH so you can type ht anywhere.
+rem scripts\setup_cli.py adds this folder to the user PATH so you can type ht anywhere.
 rem
 rem Why only bin\ and not the project root: with Python installed, PATHEXT
 rem includes .PY, so cli.py / main.py / app_config.py would all become commands.
@@ -18,7 +18,7 @@ set "HILLTOOLS_CLI=ht"
 
 if not exist "%PYW%" (
   echo [ERROR] venv not found: %ROOT%\venv
-  echo         Run this first: python setup_venv.py
+  echo         Run this first: python scripts\setup_venv.py
   exit /b 1
 )
 

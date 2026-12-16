@@ -623,7 +623,7 @@ class WelcomePage(QWidget):
         desc = QLabel("安装一次 ht，之后在任意终端都能只打开一个工具，不用先进主界面。")
         desc.setObjectName("CliDesc")
         desc.setWordWrap(True)
-        install = QLabel("首次使用：在项目目录运行 python setup_cli.py，然后新开终端。")
+        install = QLabel("首次使用：运行 python scripts\\setup_cli.py，然后新开终端。")
         install.setObjectName("CliInstall")
         install.setWordWrap(True)
         left.addWidget(title)

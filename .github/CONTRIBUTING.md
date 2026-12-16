@@ -6,20 +6,20 @@
 
 - 提交较大的功能或重构前，建议先开一个 Issue 说明目标和方案，避免重复劳动；
 - 小型文档修正、测试补充和明确的缺陷修复可以直接提交 Pull Request；
-- 参与本项目即表示你同意以 [MIT License](LICENSE) 授权你的贡献，并遵守 [行为准则](CODE_OF_CONDUCT.md)；
+- 参与本项目即表示你同意以 [MIT License](../LICENSE) 授权你的贡献，并遵守 [行为准则](CODE_OF_CONDUCT.md)；
 - **不要公开提交安全问题**，请按 [SECURITY.md](SECURITY.md) 私下报告。
 
 ## 开发流程
 
 1. Fork 仓库并创建分支，例如 `fix/json-tree-copy` 或 `feat/new-tool-name`；
-2. 按 [开发指南](docs/DEVELOPMENT.md) 初始化环境；
+2. 按 [开发指南](../docs/DEVELOPMENT.md) 初始化环境；
 3. 修改代码并补充对应测试；
 4. 本地运行全部测试；
 5. 确认 `git diff` 不包含无关改动、用户数据或截图临时文件；
 6. 提交 PR，说明变更动机、实现方式、测试结果和界面截图（若适用）。
 
 ```bat
-py -3.12 setup_venv.py
+py -3.12 scripts\setup_venv.py
 .\venv\Scripts\python.exe tests\run_all.py
 ```
 
@@ -44,7 +44,7 @@ py -3.12 setup_venv.py
 
 ## 新增工具
 
-请先阅读 [开发指南 · 新增一个工具](docs/DEVELOPMENT.md#新增一个工具)。至少需要：
+请先阅读 [开发指南 · 新增一个工具](../docs/DEVELOPMENT.md#新增一个工具)。至少需要：
 
 1. 页面模块与纯逻辑数据层分离；
 2. 在 `app_config.TOOL_LIST` 注册；

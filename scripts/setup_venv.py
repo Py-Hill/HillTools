@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""一次性初始化脚本：在当前目录创建可运行的独立虚拟环境。
+r"""一次性初始化脚本：在项目根目录创建可运行的独立虚拟环境。
 
 用法：
-    python setup_venv.py
+    python scripts\setup_venv.py
 
 做三件事：
 1. 找到独立 CPython 3.12 解释器（优先 uv 下载的独立版本，避免依赖本机 Anaconda）
@@ -18,6 +18,7 @@ import subprocess
 import sys
 
 # ---------------- 配置区（值直接写死为最终值） ----------------
+PROJECT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VENV_DIR = "venv"
 PYTHON_VERSION = "3.12"
 PIP_INDEX = "https://pypi.tuna.tsinghua.edu.cn/simple"
@@ -134,8 +135,9 @@ def self_check(venv_python):
 
 
 def main():
+    os.chdir(PROJECT_DIR)
     if not os.path.exists("requirements.txt"):
-        print("请在项目根目录（含 requirements.txt）下运行本脚本。")
+        print("未找到 requirements.txt，请确认脚本位于项目的 scripts\\ 目录。")
         sys.exit(1)
 
     base_python = ensure_managed_python()

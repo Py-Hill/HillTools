@@ -16,7 +16,7 @@
 ## 初始化开发环境
 
 ```bat
-py -3.12 setup_venv.py
+py -3.12 scripts\setup_venv.py
 .\venv\Scripts\python.exe tests\run_all.py
 .\venv\Scripts\python.exe main.py
 ```
@@ -29,7 +29,7 @@ py -3.12 -m venv venv
 .\venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-`setup_venv.py` 在能用 `uv` 时会自行准备隔离的 Python，并执行导入、QtWebEngine、二维码生成与识别自检。所有开发脚本都默认使用仓库根目录的 `venv\Scripts\python.exe`；`run.bat`、`build.bat`、`ht.bat` 也是按这个路径寻找环境。
+`scripts\setup_venv.py` 在能用 `uv` 时会自行准备隔离的 Python，并执行导入、QtWebEngine、二维码生成与识别自检。所有开发脚本都默认使用仓库根目录的 `venv\Scripts\python.exe`；`run.bat`、`build.bat`、`ht.bat` 也是按这个路径寻找环境。
 
 ## 架构概览
 
@@ -175,7 +175,7 @@ build.bat
 - [ ] `ruff check .` 通过（配置见 `ruff.toml`）；
 - [ ] 检查 `git status`，确认没有 `data/`、`venv/`、`dist/`、`build/`、`.reviews/`、`.internal/` 或报告文件；
 - [ ] README 截图使用合成数据，不含真实路径、用户名、Token、Cookie、私钥或业务数据；
-- [ ] 新增或修改功能已同步 `README.md` / `docs/TOOLS.md` / `CHANGELOG.md`；
+- [ ] 新增或修改功能已同步 `README.md` / `docs/TOOLS.md` / `docs/CHANGELOG.md`；
 - [ ] 如修改版本号，同步 `app_config.APP_VERSION`、README 徽章与发布 Tag；
 - [ ] 如提供 EXE，确认它由当前发布源码重新打包，并在 Release Notes 说明签名与运行要求。
 
@@ -183,7 +183,7 @@ build.bat
 
 ### 为什么 `ht` 已安装，但当前终端提示找不到？
 
-`setup_cli.py` 只向当前用户注册表写入 `Path`。已打开的 `cmd.exe` 使用旧环境副本，必须新开终端。若从其他 `.bat` 调用 `ht`，需要写 `call ht ...`，否则外层批处理会被结束。
+`scripts\setup_cli.py` 只向当前用户注册表写入 `Path`。已打开的 `cmd.exe` 使用旧环境副本，必须新开终端。若从其他 `.bat` 调用 `ht`，需要写 `call ht ...`，否则外层批处理会被结束。
 
 ### 为什么打包版不能预览 HTML？
 

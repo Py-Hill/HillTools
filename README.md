@@ -7,7 +7,7 @@
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-2f6fed?style=flat-square)](#系统要求)
 [![Python](https://img.shields.io/badge/Python-3.12-3776ab?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![PyQt5](https://img.shields.io/badge/GUI-PyQt5%205.15-41cd52?style=flat-square)](https://pypi.org/project/PyQt5/)
-[![Version](https://img.shields.io/badge/version-2.0-ff8060?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.0-ff8060?style=flat-square)](docs/CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-2ea44f?style=flat-square)](LICENSE)
 
 [功能亮点](#功能亮点) · [界面预览](#界面预览) · [快速开始](#快速开始) · [使用指南](#使用指南) · [工具清单](docs/TOOLS.md) · [开发与测试](docs/DEVELOPMENT.md)
@@ -79,7 +79,7 @@ ht --help               :: 查看完整命令帮助
 ### 系统要求
 
 - Windows 10 / 11（x64）
-- Python 3.12（x64）；推荐让 `setup_venv.py` 创建隔离环境
+- Python 3.12（x64）；推荐让 `scripts/setup_venv.py` 创建隔离环境
 - 首次安装依赖需要联网；应用的核心功能可离线使用
 
 部分能力依赖 Windows 或外部环境：
@@ -96,13 +96,13 @@ git clone https://github.com/Py-Hill/HillTools.git
 cd HillTools
 
 :: 推荐：自动创建 venv\，安装 requirements.txt 并做一次导入自检
-py -3.12 setup_venv.py
+py -3.12 scripts\setup_venv.py
 
 :: 启动（pythonw 无黑框）
 run.bat
 ```
 
-如果系统没有 `py` 启动器，请改用 `python setup_venv.py`。脚本在检测到 `uv` 时可以下载独立的 CPython 3.12；没有 `uv` 时会使用当前 Python 3.12 解释器。已有 `venv/` 时会先询问，不会静默覆盖。
+如果系统没有 `py` 启动器，请改用 `python scripts\setup_venv.py`。脚本在检测到 `uv` 时可以下载独立的 CPython 3.12；没有 `uv` 时会使用当前 Python 3.12 解释器。已有 `venv/` 时会先询问，不会静默覆盖。
 
 也可以手动启动：
 
@@ -111,7 +111,7 @@ run.bat
 ```
 
 <details>
-<summary>没有使用 setup_venv.py？手动创建环境</summary>
+<summary>没有使用 scripts/setup_venv.py？手动创建环境</summary>
 
 ```bat
 py -3.12 -m venv venv
@@ -138,7 +138,7 @@ py -3.12 -m venv venv
 在项目根目录执行一次（仅修改当前用户的 `Path`，不需要管理员）：
 
 ```bat
-.\venv\Scripts\python.exe setup_cli.py
+.\venv\Scripts\python.exe scripts\setup_cli.py
 ```
 
 **新开一个终端窗口**后即可使用：
@@ -156,7 +156,7 @@ py -3.12 -m venv venv
 工具名支持**别名、短名、完整 key、中文名**四种写法，大小写不敏感。卸载命令行入口：
 
 ```bat
-.\venv\Scripts\python.exe setup_cli.py --uninstall
+.\venv\Scripts\python.exe scripts\setup_cli.py --uninstall
 ```
 
 > 已打开的 `cmd.exe` 不会自动刷新 `Path`，安装或卸载后都需要新开窗口。
@@ -263,13 +263,21 @@ HillTools/
 │  ├─ crawler_*.py         格式化、转换、URL、对比等工具组
 │  └─ json_tree.py         JSON 代码树
 ├─ tests/                  17 组测试与统一运行脚本
+├─ .github/
+│  ├─ CONTRIBUTING.md      贡献指南
+│  ├─ CODE_OF_CONDUCT.md   行为准则
+│  ├─ SECURITY.md          安全策略与私下报告渠道
+│  ├─ workflows/           GitHub Actions 检查
+│  └─ ISSUE_TEMPLATE/      Issue 模板
 ├─ docs/
 │  ├─ TOOLS.md             全部工具的使用手册
 │  ├─ DEVELOPMENT.md       开发、测试与打包说明
+│  ├─ CHANGELOG.md         版本更新日志
 │  └─ images/              README 界面截图
 ├─ bin/                    ht 命令与无控制台启动器
-├─ setup_venv.py           创建隔离环境并自检
-├─ setup_cli.py            安装 / 卸载 ht 命令
+├─ scripts/
+│  ├─ setup_venv.py        创建隔离环境并自检
+│  └─ setup_cli.py         安装 / 卸载 ht 命令
 ├─ build.bat               PyInstaller 打包脚本
 ├─ ruff.toml               静态检查配置
 ├─ requirements.txt        固定版本运行时依赖
@@ -281,9 +289,9 @@ HillTools/
 欢迎提交 Issue 和 Pull Request！
 
 - 提交缺陷前，请先搜索现有 Issue，并附上 Windows 版本、复现步骤、期望结果和实际结果；
-- 提交 PR 前，请阅读 [CONTRIBUTING.md](CONTRIBUTING.md)，并尽量附上对应测试；
+- 提交 PR 前，请阅读 [CONTRIBUTING.md](.github/CONTRIBUTING.md)，并尽量附上对应测试；
 - 界面截图与日志请使用**合成演示数据**，不要提交真实密钥、密码、Cookie、进程列表或用户存档；
-- 发现安全问题请不要公开提交 Issue，按 [SECURITY.md](SECURITY.md) 的私下渠道报告。
+- 发现安全问题请不要公开提交 Issue，按 [SECURITY.md](.github/SECURITY.md) 的私下渠道报告。
 
 如果 HillTools 对你有帮助，欢迎点一个 Star 让更多人看到。
 

@@ -13,7 +13,7 @@ if exist "%PY%" (
 ) else (
   set "PY=python"
   echo [环境] 未找到 venv\，改用系统 python
-  echo        建议先运行: python setup_venv.py
+  echo        建议先运行: python scripts\setup_venv.py
 )
 echo.
 
