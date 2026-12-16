@@ -1,0 +1,48 @@
+# 依赖清单（Python 3.12）
+#
+# 几个包的版本是被 3.12 推着升上来的 —— 旧版本没有 cp312 的 wheel：
+#   psutil 5.9  只有到 cp311 的 wheel，3.12 下要现场源码编译且编译失败
+#   pywin32 305 同上，且它没有 cp312 标签
+#   pyqt5-sip / pyinstaller / zxing-cpp / pillow 同理
+# PyQt5 本体保持 5.15.10 不变（它本身有 cp312 wheel，不用动）。
+altgraph==0.17.5
+beautifulsoup4==4.15.0
+# 证书与密钥工具：X509 解析、链校验、自签证书生成
+cryptography==50.0.1
+# 编码嗅探：统计模型候选（比 chardet 对新版语言更准，且纯 Python）
+charset-normalizer==3.5.1
+editorconfig==0.17.0
+# Frida 脚本管理：设备/进程枚举与真实注入
+# 注意 17 起 API 有破坏性变更（Module 静态方法改成实例方法，
+# 注入前的静态检查 tools/frida_core.py:script_check 里已按 17 的写法适配）
+frida==17.18.0
+gmssl==3.2.2
+importlib-metadata==8.5.0
+jsbeautifier==2.0.3
+packaging==26.2
+pefile==2024.8.26
+pillow==12.3.0
+psutil==7.2.2
+pycryptodome==3.23.0
+pycryptodomex==3.23.0
+pyinstaller==6.22.3
+pyinstaller-hooks-contrib==2026.7
+pyqt5==5.15.10
+pyqt5-qt5==5.15.2
+pyqt5-sip==12.19.0
+# HTML渲染页的内置浏览器。版本要跟 PyQt5 5.15.10 / qt5 5.15.2 对齐。
+# 注意：它要求 QApplication 创建之前设好 AA_ShareOpenGLContexts
+# （见 main.py 的说明），漏了的话惰性 import 会抛 ImportError 而不是
+# ModuleNotFoundError，页面会一直显示「未安装 QtWebEngine」。
+pyqtwebengine==5.15.7
+pyqtwebengine-qt5==5.15.2
+pywin32==312
+pywin32-ctypes==0.2.3
+segno==1.6.6
+setuptools==75.3.4
+soupsieve==2.7
+typing-extensions==4.13.2
+winsdk==1.0.0b10
+wmi==1.5.1
+zxing-cpp==3.1.1
+zipp==3.20.2

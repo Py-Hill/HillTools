@@ -1,0 +1,45 @@
+# 虚拟环境与打包产物不入库（体积大，可用 setup_venv.py 重建）
+venv/
+dist/
+build/
+*.spec
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# 本地用户数据（便签 / 剪贴板历史 / Skills 附件等）
+data/
+
+# 公开仓库之外保留的内部资料、审查记录和本地日志
+.internal/
+.reviews/
+.env
+.env.*
+*.log
+*.tmp
+Thumbs.db
+Desktop.ini
+
+# 编辑器
+.idea/
+.vscode/
+*.swp
+
+# 第三方工具的解压目录（rizin 安装包 144MB，与本项目无关）
+rizin/
+
+# 测试跑出来的报告。每个测试脚本跑完都会重写一份，属于产物不属于源码，
+# 一律不入库。
+*_report.txt
+
+# Python / 测试工具缓存
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# 旧的 Python 3.8 环境备份（当前用的是 venv/，由 setup_venv.py 重建）
+venv_py38_backup/

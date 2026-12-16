@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 🔐 私下报告安全问题
+    url: https://github.com/Py-Hill/HillTools/security/advisories/new
+    about: 请勿公开提交未修复的漏洞；使用 GitHub 私下漏洞报告。
+  - name: 📖 使用手册
+    url: https://github.com/Py-Hill/HillTools/blob/main/docs/TOOLS.md
+    about: 先查看全部工具的功能、输入格式与已知限制。

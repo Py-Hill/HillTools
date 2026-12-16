@@ -1,0 +1,16 @@
+# 文本文件在仓库中统一存为 LF；检出时由 Git 根据平台和属性转换。
+* text=auto
+
+# .bat 必须用 CRLF 行尾存储。
+#
+# Windows 的 cmd.exe 虽然多数情况下能吃 LF，但在 label/goto、括号块这些
+# 结构上 LF 会出问题（跳转标签识别不到）。这是唯一一个行尾必须锁死的文件类型，
+# 其余源码统一由 Git 的默认换行处理。
+*.bat text eol=crlf
+
+# 截图等二进制文件不做换行转换。
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
