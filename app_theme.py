@@ -860,7 +860,7 @@ QLineEdit[error="true"] {{
 }}
 
 /* ---------------- 表格 ---------------- */
-QTableWidget, QTreeWidget {{
+QTableWidget, QTableView, QTreeWidget {{
     background: {panel};
     alternate-background-color: {sidebar};
     border: 1px solid {border};
@@ -871,12 +871,12 @@ QTableWidget, QTreeWidget {{
     selection-color: {text};
 }}
 
-QTableWidget::item, QTreeWidget::item {{
+QTableWidget::item, QTableView::item, QTreeWidget::item {{
     padding: 5px 6px;
     border: none;
 }}
 
-QTableWidget::item:selected, QTreeWidget::item:selected {{
+QTableWidget::item:selected, QTableView::item:selected, QTreeWidget::item:selected {{
     background: {accent_dim};
 }}
 

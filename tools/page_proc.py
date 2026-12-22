@@ -1,17 +1,26 @@
 # -*- coding: utf-8 -*-
 """任务管理器：进程列表 / 搜索 / 关键词批量结束。
 
-采集分两级：快扫描每 2 秒取廉价字段，慢扫描每 10 秒在独立线程补
-状态、线程数、句柄数（这些字段要打开进程句柄，400+ 进程约 4 秒）。
+采集分两级：快扫描每 2 秒取廉价字段（Windows 下走一次系统调用拿全量快照，
+约几毫秒），慢扫描每 30 秒在独立线程补状态、命令行、路径、用户（这些字段
+要逐个打开进程句柄，400+ 进程约 3 秒）。
 """
 
+import ctypes
 import os
 import subprocess
+import sys
 import threading
 import time
 
 import psutil
-from PyQt5.QtCore import QItemSelectionModel, Qt, QTimer, pyqtSignal
+from PyQt5.QtCore import (
+    QAbstractTableModel,
+    QModelIndex,
+    Qt,
+    QTimer,
+    pyqtSignal,
+)
 from PyQt5.QtGui import QColor
 from PyQt5.QtWidgets import (
     QAbstractItemView,
@@ -22,7 +31,7 @@ from PyQt5.QtWidgets import (
     QLineEdit,
     QMenu,
     QMessageBox,
-    QTableWidget,
+    QTableView,
     QVBoxLayout,
     QWidget,
 )
@@ -30,7 +39,7 @@ from PyQt5.QtWidgets import (
 import app_config
 import app_theme
 from app_utils import human_ago, human_bytes, human_time, now_text, seconds_to_text, text_of
-from widgets import Card, PageHeader, make_chip, make_item
+from widgets import Card, PageHeader, make_chip
 
 STATUS_MAP = {
     psutil.STATUS_RUNNING: "运行中",
@@ -146,11 +155,14 @@ def display_name(name):
     return name
 
 
-# 需要打开进程句柄的字段很慢（400 个进程约 4 秒），放到独立线程低频补采
-DETAIL_REFRESH_SECONDS = 15
-# 每处理几条就短暂让出 GIL，否则 400+ 进程连续扫描会让界面停顿半秒左右
+# 需要打开进程句柄的字段很慢（400 个进程约 3 秒），放到独立线程低频补采。
+# 线程数/句柄数已经由快照每 2 秒更新，慢扫描只需要状态和命令行等稳定字段，
+# 周期放长一些，减少后台占用。
+DETAIL_REFRESH_SECONDS = 30
+# 慢扫描不再 sleep 让出：Windows 上 time.sleep(0.001) 实际会睡十几毫秒，
+# 400 个进程光「让出」就要多花近 1 秒；Python 的 GIL 切换本身就足以让界面线程穿插执行。
 SCAN_YIELD_EVERY = 4
-SCAN_YIELD_SECONDS = 0.001
+SCAN_YIELD_SECONDS = 0.0
 # 慢字段：先放占位，后台线程再补齐；命令行/路径/用户也要打开句柄，同样放这里
 SLOW_FIELDS_PLACEHOLDER = {
     "status": "读取中",
@@ -164,32 +176,228 @@ SLOW_FIELDS_PLACEHOLDER = {
 CPU_PLACEHOLDER = {"cpu": None, "cpu_ready": False}
 
 
-def scan_fast(cache, memory_total):
-    """快速扫描：只取廉价字段，供高频刷新使用。
+# ---------------- Windows 极速进程快照 ----------------
+# psutil 在 Windows 上逐进程 OpenProcess，400 个进程要 500ms 以上，还会和
+# 界面线程抢 GIL，每 2 秒就能把界面拖顿一下。NtQuerySystemInformation 的
+# SystemProcessInformation 一次系统调用返回所有进程的 PID/PPID/线程数/句柄数/
+# 内存/CPU 时间，实测 360 个进程只要 ~3ms，比 psutil 快两个数量级。
+_SYSTEM_PROCESS_INFORMATION = 5
+_STATUS_INFO_LENGTH_MISMATCH = 0xC0000004
+# FILETIME 从 1601-01-01 起算，距 Unix epoch 的秒数
+_EPOCH_DIFF_SECONDS = 11644473600.0
 
-    cache 复用 psutil.Process 对象：只有复用同一对象，
-    cpu_percent() 才能算出两次调用之间的真实占用率。
-    oneshot() 让同一进程的多个字段共用一次句柄打开，实测省 30% 时间。
+
+class _UnicodeString(ctypes.Structure):
+    _fields_ = [
+        ("Length", ctypes.c_ushort),
+        ("MaximumLength", ctypes.c_ushort),
+        ("Buffer", ctypes.c_void_p),
+    ]
+
+
+class _SystemProcessInformation(ctypes.Structure):
+    """SYSTEM_PROCESS_INFORMATION（x64 布局，sizeof == 248）。"""
+
+    _fields_ = [
+        ("NextEntryOffset", ctypes.c_uint32),
+        ("NumberOfThreads", ctypes.c_uint32),
+        ("WorkingSetPrivateSize", ctypes.c_int64),
+        ("HardFaultCount", ctypes.c_uint32),
+        ("NumberOfThreadsHighWatermark", ctypes.c_uint32),
+        ("CycleTime", ctypes.c_uint64),
+        ("CreateTime", ctypes.c_int64),
+        ("UserTime", ctypes.c_int64),
+        ("KernelTime", ctypes.c_int64),
+        ("ImageName", _UnicodeString),
+        ("BasePriority", ctypes.c_int32),
+        ("UniqueProcessId", ctypes.c_void_p),
+        ("InheritedFromUniqueProcessId", ctypes.c_void_p),
+        ("HandleCount", ctypes.c_uint32),
+        ("SessionId", ctypes.c_uint32),
+        ("UniqueProcessKey", ctypes.c_void_p),
+        ("PeakVirtualSize", ctypes.c_size_t),
+        ("VirtualSize", ctypes.c_size_t),
+        ("PageFaultCount", ctypes.c_uint32),
+        ("PeakWorkingSetSize", ctypes.c_uint32),
+        ("WorkingSetSize", ctypes.c_size_t),
+        ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+        ("QuotaPagedPoolUsage", ctypes.c_size_t),
+        ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+        ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+        ("PagefileUsage", ctypes.c_size_t),
+        ("PeakPagefileUsage", ctypes.c_size_t),
+        ("PrivatePageCount", ctypes.c_size_t),
+        ("ReadOperationCount", ctypes.c_int64),
+        ("WriteOperationCount", ctypes.c_int64),
+        ("OtherOperationCount", ctypes.c_int64),
+        ("ReadTransferCount", ctypes.c_int64),
+        ("WriteTransferCount", ctypes.c_int64),
+        ("OtherTransferCount", ctypes.c_int64),
+    ]
+
+
+_snapshot_buffer = None
+_snapshot_ntdll = None
+_snapshot_lock = threading.Lock()
+
+
+def _query_windows_snapshot():
+    """返回 [(pid, ppid, name, threads, handles, rss, create_ft, cpu_time)]。
+
+    不可用或调用失败时返回 None，调用方退回 psutil 路径。
     """
+    global _snapshot_buffer, _snapshot_ntdll
+    if os.name != "nt" or sys.maxsize <= 2 ** 32:
+        return None
+    try:
+        with _snapshot_lock:
+            if _snapshot_ntdll is None:
+                ntdll = ctypes.WinDLL("ntdll")
+                ntdll.NtQuerySystemInformation.argtypes = [
+                    ctypes.c_uint32,
+                    ctypes.c_void_p,
+                    ctypes.c_uint32,
+                    ctypes.POINTER(ctypes.c_uint32),
+                ]
+                ntdll.NtQuerySystemInformation.restype = ctypes.c_int32
+                _snapshot_ntdll = ntdll
+            if _snapshot_buffer is None:
+                _snapshot_buffer = ctypes.create_string_buffer(1 << 20)
+            while True:
+                returned = ctypes.c_uint32(0)
+                status = _snapshot_ntdll.NtQuerySystemInformation(
+                    _SYSTEM_PROCESS_INFORMATION,
+                    _snapshot_buffer,
+                    len(_snapshot_buffer),
+                    ctypes.byref(returned),
+                ) & 0xFFFFFFFF
+                if status != _STATUS_INFO_LENGTH_MISMATCH:
+                    break
+                size = max(len(_snapshot_buffer) * 2, returned.value)
+                if size > (64 << 20):
+                    return None
+                _snapshot_buffer = ctypes.create_string_buffer(size)
+            if status != 0:
+                return None
+            base = ctypes.addressof(_snapshot_buffer)
+            offset = 0
+            result = []
+            while True:
+                info = _SystemProcessInformation.from_address(base + offset)
+                pid = int(info.UniqueProcessId or 0)
+                ppid = int(info.InheritedFromUniqueProcessId or 0)
+                name = ""
+                if info.ImageName.Buffer and info.ImageName.Length:
+                    name = ctypes.wstring_at(
+                        info.ImageName.Buffer, info.ImageName.Length // 2)
+                result.append((
+                    pid,
+                    ppid,
+                    name,
+                    int(info.NumberOfThreads),
+                    int(info.HandleCount),
+                    int(info.WorkingSetSize),
+                    int(info.CreateTime),
+                    int(info.UserTime) + int(info.KernelTime),
+                ))
+                next_offset = int(info.NextEntryOffset)
+                if next_offset == 0:
+                    break
+                offset += next_offset
+            return result
+    except Exception:
+        return None
+
+
+def scan_fast(cache, memory_total):
+    """快速扫描：只取廉价字段，供高频刷新使用。"""
+    snapshot = _query_windows_snapshot()
+    if snapshot is not None:
+        return _scan_fast_snapshot(cache, memory_total, snapshot)
+    return _scan_fast_psutil(cache, memory_total)
+
+
+def _scan_fast_snapshot(cache, memory_total, snapshot):
+    seen = []
+    now_mono = time.perf_counter()
+    cpu_count = psutil.cpu_count() or 1
+    for (pid, ppid, raw_name, threads, handles, rss,
+         create_ft, cpu_total) in snapshot:
+        try:
+            if pid == 0:
+                name = "System Idle Process"
+            elif pid == 4:
+                name = raw_name or "System"
+            else:
+                name = raw_name or "?"
+            create_time = create_ft / 10000000.0 - _EPOCH_DIFF_SECONDS
+            entry = cache.get(pid)
+            if entry is None or entry.get("create_ft") != create_ft:
+                entry = {
+                    "pid": pid,
+                    "proc": None,
+                    "create_ft": create_ft,
+                    "create_time": create_time,
+                }
+                entry.update(SLOW_FIELDS_PLACEHOLDER)
+                entry["cpu"] = 0.0
+                entry["cpu_ready"] = False
+                entry["cpu_total"] = cpu_total
+                entry["cpu_mono"] = now_mono
+                cache[pid] = entry
+            else:
+                prev_total = entry.get("cpu_total")
+                prev_mono = entry.get("cpu_mono")
+                if prev_total is not None and prev_mono is not None:
+                    wall = (now_mono - prev_mono) * 10000000.0
+                    delta = cpu_total - prev_total
+                    if wall > 0:
+                        entry["cpu"] = max(0.0, delta / wall * 100.0)
+                        entry["cpu_ready"] = True
+                entry["cpu_total"] = cpu_total
+                entry["cpu_mono"] = now_mono
+            entry["snapshot"] = True
+            entry["name"] = name
+            entry["ppid"] = ppid
+            entry["rss"] = rss
+            entry["threads"] = threads
+            entry["handles"] = handles
+            entry["create_time"] = create_time
+            seen.append(pid)
+        except Exception:
+            continue
+
+    for pid in list(cache.keys()):
+        if pid not in seen:
+            cache.pop(pid, None)
+
+    return rows_from_cache(cache, seen, memory_total, cpu_count)
+
+
+def _scan_fast_psutil(cache, memory_total):
+    """非 Windows 或快照失败时的 psutil 回退路径。"""
     seen = []
     cpu_count = psutil.cpu_count() or 1
     for index, proc in enumerate(psutil.process_iter()):
-        if index % SCAN_YIELD_EVERY == 0:
+        if SCAN_YIELD_SECONDS and index % SCAN_YIELD_EVERY == 0:
             time.sleep(SCAN_YIELD_SECONDS)
         try:
             with proc.oneshot():
                 pid = proc.pid
                 create_time = proc.create_time()
                 entry = cache.get(pid)
-                if entry is None or entry["create_time"] != create_time:
+                if entry is None or entry.get("create_time") != create_time:
                     proc.cpu_percent()  # 第一次调用只是打点，返回 0
                     entry = {
+                        "pid": pid,
                         "proc": proc,
                         "create_time": create_time,
                     }
                     entry.update(SLOW_FIELDS_PLACEHOLDER)
                     entry.update(CPU_PLACEHOLDER)
+                    entry["snapshot"] = False
                     cache[pid] = entry
+                entry["proc"] = proc
                 cpu_percent = proc.cpu_percent()
                 # 首个采样点只是打点，这一轮的值没有参考意义
                 entry["cpu_ready"] = entry["cpu_ready"] or entry["cpu"] is not None
@@ -197,57 +405,188 @@ def scan_fast(cache, memory_total):
                 memory_info = proc.memory_info()
                 entry["name"] = proc.name()
                 entry["rss"] = memory_info.rss if memory_info else 0
+                try:
+                    entry["ppid"] = proc.ppid()
+                except Exception:
+                    pass
         except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
             continue
         except Exception:
             continue
         seen.append(pid)
 
-    # 清理已经消失的进程，避免缓存无限膨胀
     for pid in list(cache.keys()):
         if pid not in seen:
             cache.pop(pid, None)
 
-    # 这里只返回快字段；状态/线程数/句柄数/命令行/路径/用户由后台慢扫描补，
-    # 否则 400 个进程第一次打开要等 4 秒以上，点一下就像卡死了。
     return rows_from_cache(cache, seen, memory_total, cpu_count)
+
+
+def own_pids_from_cache(cache):
+    """用快照里的 ppid 关系算本程序进程树，避免每次扫描都跑 psutil.children()。
+
+    psutil 的 children(recursive=True) 要把全系统进程遍历一遍，实测 60ms；
+    快照已经带了 PPID，在缓存里按父子关系走一遍只要微秒级。
+    """
+    my_pid = os.getpid()
+    if my_pid not in cache:
+        return own_process_tree()
+    if any("ppid" not in entry for entry in cache.values()):
+        return own_process_tree()
+
+    pids = {my_pid}
+    # 祖先链：只收本身就是 python 解释器的几层，撞见 cmd/explorer 就停
+    current = my_pid
+    visited = set()
+    while True:
+        entry = cache.get(current)
+        if entry is None:
+            break
+        ppid = entry.get("ppid")
+        if not ppid or ppid == current or ppid in visited:
+            break
+        visited.add(ppid)
+        parent = cache.get(ppid)
+        parent_name = str(parent.get("name", "")).lower() if parent else ""
+        if not (parent_name.startswith("python") or parent_name == "py.exe"):
+            break
+        pids.add(ppid)
+        current = ppid
+    # 子孙：按 ppid 建邻接表后 BFS
+    children = {}
+    for pid, entry in cache.items():
+        ppid = entry.get("ppid")
+        if ppid is not None:
+            children.setdefault(ppid, []).append(pid)
+    stack = [my_pid]
+    while stack:
+        current = stack.pop()
+        for child in children.get(current, ()):
+            if child not in pids:
+                pids.add(child)
+                stack.append(child)
+    return pids
 
 
 def rows_from_cache(cache, pids, memory_total, cpu_count=None):
     """把缓存里的进程整理成表格行。"""
     cpu_count = cpu_count or psutil.cpu_count() or 1
     now = time.time()
-    own = own_process_tree()
+    own = own_pids_from_cache(cache)
     rows = []
     for pid in pids:
         entry = cache.get(pid)
         if entry is None:
             continue
-        name = entry.get("name", "?")
-        rss = entry.get("rss", 0)
-        cpu_percent = entry.get("cpu")
-        rows.append(
-            {
-                "pid": pid,
-                "name": name,
-                "status": entry["status"],
-                "cpu": (cpu_percent / cpu_count)
-                if (entry["cpu_ready"] and cpu_percent is not None)
-                else None,
-                "memory": rss,
-                "memory_percent": (rss / memory_total * 100) if memory_total else 0,
-                "threads": entry["threads"],
-                "handles": entry["handles"],
-                "username": entry["username"] or "-",
-                "create_time": entry["create_time"],
-                "uptime": seconds_to_text(now - entry["create_time"]),
-                "cmdline": entry["cmdline"] or "-",
-                "exe": entry["exe"],
-                "protected": is_protected(name),
-                "self": pid in own,
-            }
-        )
+        try:
+            rows.append(
+                _build_row(pid, entry, memory_total, cpu_count, now, own))
+        except Exception:
+            continue
     return rows
+
+
+def _build_row(pid, entry, memory_total, cpu_count, now, own):
+    """构造一行数据；展示文本留到模型真正取用时再算，采集线程只做轻量预处理。"""
+    name = entry.get("name", "?")
+    rss = entry.get("rss", 0)
+    cpu_percent = entry.get("cpu")
+    create_time = entry["create_time"]
+    username = entry["username"] or "-"
+    cmdline = entry["cmdline"] or "-"
+    exe = entry["exe"]
+    row = {
+        "pid": pid,
+        "name": name,
+        "status": entry["status"],
+        "cpu": (cpu_percent / cpu_count)
+        if (entry["cpu_ready"] and cpu_percent is not None)
+        else None,
+        "memory": rss,
+        "memory_percent": (rss / memory_total * 100) if memory_total else 0,
+        "threads": entry["threads"],
+        "handles": entry["handles"],
+        "username": username,
+        "create_time": create_time,
+        "uptime": seconds_to_text(now - create_time),
+        "cmdline": cmdline,
+        "exe": exe,
+        "protected": is_protected(name),
+        "self": pid in own,
+    }
+    name_l = str(name).lower()
+    username_l = str(username).lower()
+    cmdline_l = str(cmdline).lower()
+    row["name_l"] = name_l
+    row["username_l"] = username_l
+    row["cmdline_l"] = cmdline_l
+    row["match_haystack"] = f"{name_l} {cmdline_l}"
+    row["haystack"] = f"{name_l} {pid} {username_l} {cmdline_l}"
+    row["is_system"] = str(exe).lower().startswith("c:\\windows")
+    row["sort_values"] = (
+        pid,
+        name_l,
+        row["status"],
+        row["cpu"],
+        row["memory"],
+        row["memory_percent"],
+        row["threads"],
+        row["handles"],
+        username_l,
+        create_time,
+        create_time,
+        cmdline_l,
+    )
+    return row
+
+
+def row_cells(row):
+    """懒计算一行 12 列的展示载荷，只对视图真正绘制的行计算。"""
+    cells = row.get("cells")
+    if cells is None:
+        cells = tuple(cell_payload(row, key) for key, _, _, _ in COLUMNS)
+        row["cells"] = cells
+    return cells
+
+
+def cell_payload(row, key):
+    """返回 (显示文本, 排序值, 颜色, 悬浮提示)。"""
+    dim = app_theme.COLOR_TEXT_DIM
+    if key == "pid":
+        return str(row["pid"]), row["pid"], None, None
+    if key == "name":
+        tooltip = f"路径：{row['exe'] or '-'}"
+        if row["protected"]:
+            tooltip += "\n系统关键进程，已禁止结束"
+        elif row.get("self"):
+            tooltip += "\nHillTools 自己，已禁止结束"
+        elif is_risky(row["name"]):
+            tooltip += "\n高风险进程：结束后桌面或任务管理器会一起关闭"
+        faint = row["protected"] or row.get("self")
+        color = app_theme.COLOR_TEXT_FAINT if faint else None
+        return display_name(row["name"]), row["name"].lower(), color, tooltip
+    if key == "status":
+        return row["status"], row["status"], dim, None
+    if key == "cpu":
+        if row["cpu"] is None:
+            return "-", None, dim, "正在等待第二个采样点，稍后显示真实占用率"
+        color = app_theme.load_color(row["cpu"])
+        return f"{row['cpu']:.1f}", row["cpu"], color, None
+    if key == "memory":
+        return human_bytes(row["memory"]), row["memory"], None, None
+    if key == "memory_percent":
+        return f"{row['memory_percent']:.1f}%", row["memory_percent"], None, None
+    if key == "threads":
+        return text_of(row["threads"]), row["threads"], dim, None
+    if key == "handles":
+        return text_of(row["handles"]), row["handles"], dim, None
+    if key == "username":
+        return row["username"], row["username"].lower(), dim, row["username"]
+    if key == "create_time":
+        return human_time(row["create_time"]), row["create_time"], dim, None
+    if key == "uptime":
+        return row["uptime"], row["create_time"], dim, None
+    return row["cmdline"], row["cmdline"].lower(), dim, row["cmdline"]
 
 
 def scan_entries_detail(entries, cache, deadline=None):
@@ -258,19 +597,34 @@ def scan_entries_detail(entries, cache, deadline=None):
     deadline 是 time.monotonic() 时间点，超过就提前收工，剩下的留给后台慢扫描。
     """
     for index, entry in enumerate(entries):
-        if index % SCAN_YIELD_EVERY == 0:
+        if SCAN_YIELD_SECONDS and index % SCAN_YIELD_EVERY == 0:
             time.sleep(SCAN_YIELD_SECONDS)
         if deadline is not None and time.monotonic() > deadline:
             return
-        proc = entry["proc"]
+        proc = entry.get("proc")
+        if proc is None:
+            # 快照路径的 entry 不预先创建 psutil.Process（构造本身要打开句柄），
+            # 慢扫描真正需要时才创建并挂回 entry 复用。
+            pid = entry.get("pid")
+            if pid is None or cache.get(pid) is not entry:
+                continue
+            try:
+                proc = psutil.Process(pid)
+            except Exception:
+                if cache.get(pid) is entry:
+                    entry["status"] = "读取失败"
+                continue
+            entry["proc"] = proc
         if cache.get(proc.pid) is not entry:
             continue
         need_heavy = entry.get("status") == SLOW_FIELDS_PLACEHOLDER["status"]
+        use_psutil_counts = not entry.get("snapshot")
         try:
             with proc.oneshot():
                 status = proc.status()
-                threads = proc.num_threads()
-                handles = proc.num_handles()
+                if use_psutil_counts:
+                    threads = proc.num_threads()
+                    handles = proc.num_handles()
                 if need_heavy:
                     cmdline = joining_cmdline(proc)
                     exe = safe_call(proc.exe, "")
@@ -282,8 +636,9 @@ def scan_entries_detail(entries, cache, deadline=None):
         if cache.get(proc.pid) is not entry:
             continue
         entry["status"] = STATUS_MAP.get(status, status or "-")
-        entry["threads"] = threads
-        entry["handles"] = handles
+        if use_psutil_counts:
+            entry["threads"] = threads
+            entry["handles"] = handles
         if need_heavy:
             entry["cmdline"] = cmdline
             entry["exe"] = exe
@@ -338,6 +693,192 @@ def lower_current_thread_priority():
         pass
 
 
+class ProcTableModel(QAbstractTableModel):
+    """进程表模型：过滤/排序在 Python 列表上完成，视图只渲染可见行。
+
+    原来的 QTableWidget 每次刷新要让界面线程同步改写 400×12 个 item，
+    搜索每敲一个字都要整表重填一遍。模型只存行数据，data() 仅在绘制可视
+    单元格时调用；过滤用预计算的小写 haystack 做子串判断，排序只在源数据
+    变化或列头点击时执行一次。
+    """
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._source = []
+        self._sorted = []
+        self._display = []
+        self._display_pids = []
+        self._keyword = ""
+        self._hide_system = False
+        self._only_pids = None
+        self._sort_column = 3
+        self._sort_desc = True
+        self._color_cache = {}
+
+    @property
+    def sort_column(self):
+        return self._sort_column
+
+    @property
+    def sort_descending(self):
+        return self._sort_desc
+
+    def rowCount(self, parent=QModelIndex()):
+        return 0 if parent.isValid() else len(self._display)
+
+    def columnCount(self, parent=QModelIndex()):
+        return 0 if parent.isValid() else len(COLUMNS)
+
+    def headerData(self, section, orientation, role=Qt.DisplayRole):
+        if orientation == Qt.Horizontal and role == Qt.DisplayRole:
+            if 0 <= section < len(COLUMNS):
+                return COLUMNS[section][1]
+        return None
+
+    def flags(self, index):
+        if not index.isValid():
+            return Qt.NoItemFlags
+        return Qt.ItemIsEnabled | Qt.ItemIsSelectable
+
+    def data(self, index, role=Qt.DisplayRole):
+        if not index.isValid():
+            return None
+        row = self._display[index.row()]
+        column = index.column()
+        cells = row_cells(row)
+        if role == Qt.DisplayRole:
+            return cells[column][0]
+        if role == Qt.UserRole:
+            return cells[column][1]
+        if role == Qt.ForegroundRole:
+            color = cells[column][2]
+            if not color:
+                return None
+            cached = self._color_cache.get(color)
+            if cached is None:
+                cached = QColor(color)
+                self._color_cache[color] = cached
+            return cached
+        if role == Qt.ToolTipRole:
+            return cells[column][3]
+        if role == Qt.TextAlignmentRole:
+            return COLUMNS[column][3]
+        return None
+
+    def row_at(self, position):
+        if 0 <= position < len(self._display):
+            return self._display[position]
+        return None
+
+    def display_rows(self):
+        return self._display
+
+    def source_count(self):
+        return len(self._source)
+
+    def set_rows(self, rows):
+        self._source = rows
+        self._resort()
+        self._refilter()
+
+    def set_filter(self, keyword, hide_system, only_pids):
+        if (keyword == self._keyword
+                and hide_system == self._hide_system
+                and only_pids == self._only_pids):
+            return
+        self._keyword = keyword
+        self._hide_system = hide_system
+        self._only_pids = only_pids
+        self._refilter()
+
+    def set_sort(self, column, descending):
+        if column == self._sort_column and descending == self._sort_desc:
+            return
+        self._sort_column = column
+        self._sort_desc = descending
+        self._resort()
+        self._refilter()
+
+    def sort(self, column, order=Qt.AscendingOrder):
+        if column < 0 or column >= len(COLUMNS):
+            return
+        descending = order == Qt.DescendingOrder
+        if column == self._sort_column and descending == self._sort_desc:
+            return
+        self._sort_column = column
+        self._sort_desc = descending
+        self._resort()
+        self._refilter()
+
+    def _resort(self):
+        """源数据变化/换排序列时排一次；过滤只需保留这个顺序，不用重排。"""
+        column = self._sort_column
+        if column < 0 or column >= len(COLUMNS):
+            column = 0
+        present = []
+        missing = []
+        for row in self._source:
+            value = row["sort_values"][column]
+            if value is None:
+                missing.append(row)
+            else:
+                present.append(row)
+        if present:
+            reverse = self._sort_desc
+            try:
+                present.sort(key=lambda row: row["sort_values"][column],
+                             reverse=reverse)
+            except TypeError:
+                present.sort(key=lambda row: str(row["sort_values"][column]),
+                             reverse=reverse)
+        self._sorted = present + missing
+
+    def _refilter(self):
+        rows = self._sorted
+        keyword = self._keyword
+        if keyword:
+            rows = [row for row in rows if keyword in row["haystack"]]
+        if self._hide_system:
+            rows = [row for row in rows if not row["is_system"]]
+        only_pids = self._only_pids
+        if only_pids is not None:
+            rows = [row for row in rows if row["pid"] in only_pids]
+        self._apply_display(rows)
+
+    def _apply_display(self, new_display):
+        old_pids = self._display_pids
+        new_pids = [row["pid"] for row in new_display]
+        if old_pids == new_pids:
+            # 行集合与顺序没变（只是数据/过滤条件变了），通知视图重绘即可；
+            # 选中状态、当前行和滚动位置都不用动。
+            self._display = new_display
+            if new_display:
+                self.dataChanged.emit(
+                    self.index(0, 0),
+                    self.index(len(new_display) - 1, len(COLUMNS) - 1),
+                )
+            return
+
+        new_positions = {pid: position for position, pid in enumerate(new_pids)}
+        old_pids_list = old_pids
+        self.layoutAboutToBeChanged.emit()
+        persistent = self.persistentIndexList()
+        self._display = new_display
+        self._display_pids = new_pids
+        new_indexes = []
+        for index in persistent:
+            old_row = index.row()
+            new_row = None
+            if 0 <= old_row < len(old_pids_list):
+                new_row = new_positions.get(old_pids_list[old_row])
+            if new_row is None:
+                new_indexes.append(QModelIndex())
+            else:
+                new_indexes.append(self.index(new_row, index.column()))
+        self.changePersistentIndexList(persistent, new_indexes)
+        self.layoutChanged.emit()
+
+
 class TaskManagerPage(QWidget):
     """进程查看 / 搜索 / 一键结束。"""
 
@@ -349,12 +890,10 @@ class TaskManagerPage(QWidget):
         super().__init__(parent)
         self.cache = {}
         self.rows = []
-        # pid -> 表格行号。注意这是「过滤+排序后的显示顺序」下标，
-        # 不能拿去索引 self.rows（那是采集顺序），两者的顺序并不一致。
-        self.row_index = {}
-        # pid -> 行数据对象。要按 pid 取行数据时用这个，
-        # 不要再拿 row_index 去套 self.rows，那样会取到别的进程。
+        # pid -> 行数据对象。按 pid 取行数据一律走这个字典，
+        # 不要拿显示行号去索引 self.rows（采集顺序与显示顺序不一致）。
         self.rows_by_pid = {}
+        self.proc_model = ProcTableModel(self)
         self.scanning = False
         self.detail_scanning = False
         self.warming = False       # 启动后预热快扫描时，先不渲染也不补慢字段
@@ -363,6 +902,8 @@ class TaskManagerPage(QWidget):
         self.worker_thread = None  # 主窗口关窗时要 join 的采集线程
         self.worker_threads = []   # 快扫和慢扫可能同时在跑，都要记下来
         self.alive = True
+        self._in_filter = False
+        self.memory_total = psutil.virtual_memory().total
 
         self.rows_ready.connect(self._on_rows_ready)
         self.kill_done.connect(self._on_kill_done)
@@ -431,26 +972,40 @@ class TaskManagerPage(QWidget):
 
         layout.addWidget(toolbar)
 
-        self.table = QTableWidget(0, len(COLUMNS))
-        self.table.setHorizontalHeaderLabels([c[1] for c in COLUMNS])
+        self.table = QTableView(self)
+        self.table.setModel(self.proc_model)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.table.setAlternatingRowColors(True)
+        self.table.setShowGrid(False)
+        self.table.setWordWrap(False)
+        self.table.setTextElideMode(Qt.ElideRight)
+        self.table.setCornerButtonEnabled(False)
         self.table.verticalHeader().setVisible(False)
         self.table.verticalHeader().setDefaultSectionSize(26)
-        self.table.horizontalHeader().setHighlightSections(False)
-        self.table.horizontalHeader().setSortIndicator(3, Qt.DescendingOrder)
-        self.table.horizontalHeader().sortIndicatorChanged.connect(self._on_sort_changed)
+        self.table.verticalHeader().setSectionResizeMode(QHeaderView.Fixed)
+
+        table_header = self.table.horizontalHeader()
+        table_header.setHighlightSections(False)
+        table_header.setSectionsClickable(True)
+        table_header.setSortIndicatorShown(True)
+        self.table.setSortingEnabled(False)
+        table_header.setSortIndicator(3, Qt.DescendingOrder)
+        self.proc_model.set_sort(3, True)
+        self.table.setSortingEnabled(True)
+        table_header.sortIndicatorChanged.connect(self._on_sort_changed)
+
         self.table.setContextMenuPolicy(Qt.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._on_table_menu)
         self.table.doubleClicked.connect(lambda _: self.kill_selected())
         for index, (_, _, width, _) in enumerate(COLUMNS):
             if index == len(COLUMNS) - 1:
-                self.table.horizontalHeader().setSectionResizeMode(index, QHeaderView.Stretch)
+                table_header.setSectionResizeMode(index, QHeaderView.Stretch)
             else:
                 self.table.setColumnWidth(index, width)
-        self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.Interactive)
+        table_header.setSectionResizeMode(1, QHeaderView.Interactive)
+        self.table.selectionModel().selectionChanged.connect(self._on_selection_changed)
         layout.addWidget(self.table, 1)
 
         self.status_label = QLabel("就绪")
@@ -464,7 +1019,7 @@ class TaskManagerPage(QWidget):
         self.warming = False
         self.refresh_timer.start()
         self.detail_timer.start()
-        if self.rows and self.table.rowCount() == 0:
+        if self.rows and self.proc_model.source_count() == 0:
             # 预热扫描在隐藏状态下只存了数据，显示时先补一次渲染
             self._render()
         # 原来这里还会无条件排一次全量慢扫描（4 秒以上），刚切过来就被
@@ -506,7 +1061,7 @@ class TaskManagerPage(QWidget):
     def _scan_worker(self):
         lower_current_thread_priority()
         try:
-            rows = scan_fast(self.cache, psutil.virtual_memory().total)
+            rows = scan_fast(self.cache, self.memory_total)
         except Exception:
             rows = []
         if self.alive:
@@ -518,9 +1073,9 @@ class TaskManagerPage(QWidget):
         if self.warming:
             # 预热阶段页面还没显示，不渲染，也不启动耗时的慢扫描
             return
-        self._render()
+        self._apply_rows(rows)
         # 还有没拿到明细的进程（首次启动、刚拉起的新进程）就立刻补一轮，
-        # 不用等 10 秒的定时器，否则那些行会一直停在「读取中」。
+        # 不用等 30 秒的定时器，否则那些行会一直停在「读取中」。
         if not self.detail_scanning and self.pending_detail_count(rows):
             self.reload_details(only_pending=True)
 
@@ -553,7 +1108,9 @@ class TaskManagerPage(QWidget):
 
     def _on_detail_scanned(self, count):
         self.detail_scanning = False
-        self._render()
+        # 慢扫描只往 cache 里写字段，立刻触发一次轻量快扫描把明细带出来。
+        if self.alive and not self.warming:
+            self.reload()
 
     def _toggle_auto_refresh(self, state):
         if state:
@@ -566,145 +1123,54 @@ class TaskManagerPage(QWidget):
     def _on_sort_changed(self, column, order):
         self.sort_column = column
         self.sort_order = order
-        self._render()
+        descending = order == Qt.DescendingOrder
+        if (self.proc_model.sort_column != column
+                or self.proc_model.sort_descending != descending):
+            self.proc_model.set_sort(column, descending)
+        self._update_summary()
 
     def _visible_rows(self):
-        keyword = self.search_input.text().strip().lower()
-        hide_system = self.hide_system_box.isChecked()
-        only_selected = self.only_selected_box.isChecked()
-        selected = self.selected_pids()
-        result = []
-        for row in self.rows:
-            if hide_system and str(row["exe"]).lower().startswith("c:\\windows"):
-                continue
-            if only_selected and row["pid"] not in selected:
-                continue
-            if keyword:
-                haystack = f"{row['name']} {row['pid']} {row['username']} {row['cmdline']}".lower()
-                if keyword not in haystack:
-                    continue
-            result.append(row)
-        return result
+        return list(self.proc_model.display_rows())
+
+    def _apply_rows(self, rows):
+        self.rows_by_pid = {row["pid"]: row for row in rows}
+        self.proc_model.set_rows(rows)
+        self._update_summary()
 
     def _render(self):
-        """原地刷新表格：已有行只改单元格文本，不重建控件，避免闪烁与滚动跳动。"""
-        column_key = COLUMNS[self.sort_column][0]
-        rows = sort_rows(self._visible_rows(), column_key, self.sort_order == Qt.DescendingOrder)
-        selected = self.selected_pids()
-        previous_index = self.row_index
-        self.row_index = {}
-        self.rows_by_pid = {row["pid"]: row for row in rows}
-
-        self.table.setUpdatesEnabled(False)
-        self.table.setSortingEnabled(False)
-        if self.table.rowCount() != len(rows):
-            self.table.setRowCount(len(rows))
-        for position, row in enumerate(rows):
-            self.row_index[row["pid"]] = position
-            self._fill_row(position, row, selected, previous_index)
-        self.table.setUpdatesEnabled(True)
-        self._sync_selection(selected)
-
-        self.summary_label.setText(
-            f"共 {len(self.rows)} 个进程 · 当前显示 {len(rows)} 个 · 已选中 {len(selected)} 个"
-        )
-
-    def _fill_row(self, position, row, selected, previous_index):
-        """填一行数据；行号没变就只更新文字，变了才整体重写。"""
-        pid_item = self.table.item(position, 0)
-        same_row = (
-            pid_item is not None
-            and pid_item.data(Qt.UserRole + 1) == row["pid"]
-            and previous_index.get(row["pid"]) == position
-        )
-        for column, (key, _, _, align) in enumerate(COLUMNS):
-            text, sort_value, color, tooltip = self.cell_payload(row, key)
-            item = self.table.item(position, column) if same_row else None
-            if item is None:
-                item = make_item(text, sort_value, color=color, tooltip=tooltip, align=align)
-                if key == "pid":
-                    item.setData(Qt.UserRole + 1, row["pid"])
-                self.table.setItem(position, column, item)
-                continue
-            if item.text() != text:
-                item.setText(text)
-            item.setData(Qt.UserRole, sort_value)
-            if color:
-                item.setForeground(QColor(color))
-            if tooltip:
-                item.setToolTip(tooltip)
+        """把当前缓存的 rows 推给模型（兼容旧调用）。"""
+        self._apply_rows(self.rows)
 
     def cell_payload(self, row, key):
         """返回 (显示文本, 排序值, 颜色, 悬浮提示)。"""
-        dim = app_theme.COLOR_TEXT_DIM
-        if key == "pid":
-            return str(row["pid"]), row["pid"], None, None
-        if key == "name":
-            tooltip = f"路径：{row['exe'] or '-'}"
-            if row["protected"]:
-                tooltip += "\n系统关键进程，已禁止结束"
-            elif row.get("self"):
-                tooltip += "\nHillTools 自己，已禁止结束"
-            elif is_risky(row["name"]):
-                tooltip += "\n高风险进程：结束后桌面或任务管理器会一起关闭"
-            faint = row["protected"] or row.get("self")
-            color = app_theme.COLOR_TEXT_FAINT if faint else None
-            return display_name(row["name"]), row["name"].lower(), color, tooltip
-        if key == "status":
-            return row["status"], row["status"], dim, None
-        if key == "cpu":
-            if row["cpu"] is None:
-                return "-", None, dim, "正在等待第二个采样点，稍后显示真实占用率"
-            color = app_theme.load_color(row["cpu"])
-            return f"{row['cpu']:.1f}", row["cpu"], color, None
-        if key == "memory":
-            return human_bytes(row["memory"]), row["memory"], None, None
-        if key == "memory_percent":
-            return f"{row['memory_percent']:.1f}%", row["memory_percent"], None, None
-        if key == "threads":
-            return text_of(row["threads"]), row["threads"], dim, None
-        if key == "handles":
-            return text_of(row["handles"]), row["handles"], dim, None
-        if key == "username":
-            return row["username"], row["username"].lower(), dim, row["username"]
-        if key == "create_time":
-            return human_time(row["create_time"]), row["create_time"], dim, None
-        if key == "uptime":
-            return row["uptime"], row["create_time"], dim, None
-        return row["cmdline"], row["cmdline"].lower(), dim, row["cmdline"]
+        return cell_payload(row, key)
 
-    def _sync_selection(self, selected):
-        """刷新会清掉选中状态，这里按 PID 还原回去。"""
-        if not selected or not self.row_index:
+    def _update_summary(self):
+        selected_count = len(self.selected_pids())
+        self.summary_label.setText(
+            f"共 {len(self.rows)} 个进程 · 当前显示 {self.proc_model.rowCount()} 个"
+            f" · 已选中 {selected_count} 个"
+        )
+
+    def _on_selection_changed(self, *args):
+        if self._in_filter:
             return
-        model = self.table.model()
-        selection = self.table.selectionModel()
-        selection.clearSelection()
-        first_row = -1
-        for pid in selected:
-            position = self.row_index.get(pid)
-            if position is None:
-                continue
-            selection.select(
-                model.index(position, 0),
-                QItemSelectionModel.Select | QItemSelectionModel.Rows,
-            )
-            if first_row == -1:
-                first_row = position
-        if first_row >= 0:
-            selection.setCurrentIndex(model.index(first_row, 0),
-                                      QItemSelectionModel.NoUpdate)
+        if self.only_selected_box.isChecked():
+            self._apply_filter()
+        else:
+            self._update_summary()
 
     # ---------------- 选择 ----------------
     def selected_pids(self):
         selection = self.table.selectionModel()
         if selection is None:
             return set()
+        model = self.proc_model
         pids = set()
-        for index in selection.selectedRows():
-            item = self.table.item(index.row(), 0)
-            if item is not None and item.data(Qt.UserRole + 1) is not None:
-                pids.add(int(item.data(Qt.UserRole + 1)))
+        for index in selection.selectedRows(0):
+            row = model.row_at(index.row())
+            if row is not None:
+                pids.add(row["pid"])
         return pids
 
     def selected_rows(self):
@@ -716,16 +1182,19 @@ class TaskManagerPage(QWidget):
         return result
 
     def _find_row(self, pid):
-        """按 pid 取行数据。
-
-        必须走 rows_by_pid 而不是「row_index[pid] 去索引 self.rows」：
-        row_index 是显示顺序（过滤+排序后）的下标，self.rows 是采集顺序，
-        两者顺序不同，混用会返回另一个进程的行 —— 那会导致结束错进程。
-        """
+        """按 pid 取行数据。"""
         return self.rows_by_pid.get(pid)
 
     def _apply_filter(self):
-        self._render()
+        keyword = self.search_input.text().strip().lower()
+        hide_system = self.hide_system_box.isChecked()
+        only_pids = self.selected_pids() if self.only_selected_box.isChecked() else None
+        self._in_filter = True
+        try:
+            self.proc_model.set_filter(keyword, hide_system, only_pids)
+            self._update_summary()
+        finally:
+            self._in_filter = False
 
     # ---------------- 结束进程 ----------------
     def kill_selected(self):
@@ -745,12 +1214,8 @@ class TaskManagerPage(QWidget):
     def match_keyword(self, keyword):
         """大小写无关，匹配进程名与命令行。"""
         needle = str(keyword).lower()
-        result = []
-        for row in self.rows:
-            haystack = f"{row['name']} {row['cmdline']}".lower()
-            if needle in haystack:
-                result.append(row)
-        return result
+        return [row for row in self.rows
+                if needle in row["match_haystack"]]
 
     def _confirm_and_kill(self, rows, title):
         # 本程序自己的进程树要单独摘出来。不能只看 row["self"]：结束进程树那条
@@ -842,13 +1307,12 @@ class TaskManagerPage(QWidget):
                 + "\n\n提示：结束其他用户的进程或以管理员身份重新运行本工具。",
             )
         self.cache.clear()  # 强制重建 Process 对象，避免复用已被杀掉的实例
-        self.row_index.clear()
         self.reload()
 
     # ---------------- 右键菜单 ----------------
     def _on_table_menu(self, position):
-        item = self.table.itemAt(position)
-        if item is None:
+        index = self.table.indexAt(position)
+        if not index.isValid():
             return
         rows = self.selected_rows()
         if not rows:
