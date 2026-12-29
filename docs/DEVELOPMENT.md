@@ -103,6 +103,7 @@ py -3.12 -m venv venv
 .\venv\Scripts\python.exe tests\test_startup_uac.py
 .\venv\Scripts\python.exe tests\test_compare_pages.py
 .\venv\Scripts\python.exe tests\test_jsonata_lite.py
+.\venv\Scripts\python.exe tests\test_json_literal.py
 .\venv\Scripts\python.exe tests\test_curl_codegen.py
 .\venv\Scripts\python.exe tests\test_reverse_core.py
 .\venv\Scripts\python.exe tests\test_clipboard_store.py
@@ -127,7 +128,7 @@ uv tool run ruff check .
 ### 覆盖范围
 
 - **全量页面回归**：逐页构造全部 35 个工具，触发 `do_*` / `to_*` 动作，校验 MD5、SM4、Rabbit RFC 4503、JSON 查询、curl、URL、时间戳、正则等向量；
-- **算法与数据层**：JSONata 子集、curl 转代码、剪贴板 / 收藏夹 / Skills 存储、URL 规范化、证书与 PE、编码嗅探、Frida 容错、重命名规则、数据迁移；
+- **算法与数据层**：JSONata 子集、Python 字面量内嵌 JSON 的解析优先级、curl 转代码、剪贴板 / 收藏夹 / Skills 存储、URL 规范化、证书与 PE、编码嗅探、Frida 容错、重命名规则、数据迁移；
 - **界面与主题**：主题对比度（WCAG AA 4.5:1）、动效启动与降级、对比页面高亮与定位、启动流程与 HTML 渲染切换；
 - **入口与系统集成**：CLI 四种命名、35 个工具单启、全局热键归属、单实例锁（跨进程验证）、UAC 作业目录权限与结果回传。
 

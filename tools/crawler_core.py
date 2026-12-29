@@ -98,13 +98,21 @@ def json_compact(text):
 
 
 def load_json_any(text):
-    """解析 JSON；解析不了就提取 JSON 片段；再不行按 Python 字面量再试一次。"""
+    """解析 JSON；也接受 Python 字面量，或从日志噪音中提取片段。
+
+    整段先按 JSON 解析；失败时先尝试完整的 Python 字面量，再提取其中的
+    JSON 片段。否则字面量字符串值里内嵌的 JSON 会先被 extract_json 抠出来，
+    返回内层对象而不是用户粘贴的整份数据。
+    """
     text = (text or "").strip()
     if not text:
         raise ValueError("输入为空")
     try:
         return json.loads(text)
     except json.JSONDecodeError as error:
+        literal = literal_container(text)
+        if literal is not None:
+            return literal
         extracted = extract_json(text)
         if extracted is not None:
             return extracted
