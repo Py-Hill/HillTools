@@ -42,7 +42,7 @@ py -3.12 -m venv venv
 | `app_config.py` | 应用常量、`TOOL_LIST` 工具注册表、别名、热键、路径、数据迁移 |
 | `app_theme.py` | 深 / 浅色调色板、QSS 生成、主题切换；页面在运行时读取 `COLOR_*` |
 | `ui_motion.py` | 淡入上浮、脉冲、减少动画开关 |
-| `widgets.py` | `PageHeader`、`Card`、`GlowButton`、`ThemeToggleButton` 等通用组件 |
+| `widgets.py` | `PageHeader`、`Card`、`ThemeToggleButton` 等通用组件 |
 | `hotkey.py` | Win32 `RegisterHotKey` 与 Qt 原生事件过滤 |
 | `splash.py` | 启动画面与进度 |
 | `app_utils.py` | 子进程封装、单实例锁等 |

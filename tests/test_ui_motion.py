@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""界面动效烟测：淡入上浮、快捷卡片悬停、主按钮光晕、主题按钮脉冲。
+"""界面动效烟测：淡入上浮、快捷卡片悬停、页头按钮点击高亮、主题按钮脉冲。
 
 用法（在项目根目录执行）：
     venv\\Scripts\\python.exe tests\\test_ui_motion.py
@@ -19,7 +19,7 @@ from PyQt5.QtWidgets import QApplication, QGraphicsOpacityEffect, QWidget
 import app_config
 import ui_motion
 from tools.page_welcome import HeroEmblem, QuickToolCard
-from widgets import GlowButton, PageHeader
+from widgets import PageHeader
 
 PASS = []
 FAIL = []
@@ -116,21 +116,6 @@ QApplication.sendEvent(card, QEvent(QEvent.Leave))
 wait(240)
 check_true("quick-离开后收回", card._hover < 0.05, str(card._hover))
 
-# ---------- 主按钮光晕 ----------
-button = GlowButton("执行")
-button.resize(100, 36)
-button.show()
-app.processEvents()
-QApplication.sendEvent(button, QEvent(QEvent.Enter))
-wait(240)
-check_true("glow-悬停创建阴影", button._glow is not None, "应为有效 effect")
-check_true("glow-悬停出现光晕", button._glow is not None and button._glow.blurRadius() > 20,
-           str(button._glow.blurRadius() if button._glow else None))
-QApplication.sendEvent(button, QEvent(QEvent.Leave))
-wait(250)
-check_true("glow-离开后收起", button._glow is not None and button._glow.blurRadius() < 1.0,
-           str(button._glow.blurRadius() if button._glow else None))
-
 # ---------- 页头按钮点击高亮 ----------
 header = PageHeader("测试", "描述")
 first_button = header.add_button("加密")
@@ -183,7 +168,7 @@ ui_motion.motion_enabled = original_motion_enabled
 os.environ.pop(ui_motion.REDUCE_MOTION_ENV, None)
 
 # 收尾：把窗口清掉，避免残留顶层窗口拖住进程退出
-for widget in (box, emblem, card, button, header):
+for widget in (box, emblem, card, header):
     widget.close()
 app.processEvents()
 

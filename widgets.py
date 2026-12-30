@@ -4,14 +4,12 @@
 import math
 
 from PyQt5.QtCore import (
-    QEasingCurve,
     QPoint,
     QPointF,
     QRect,
     QRectF,
     QSize,
     Qt,
-    QVariantAnimation,
     pyqtSignal,
 )
 from PyQt5.QtGui import (
@@ -25,7 +23,6 @@ from PyQt5.QtGui import (
 )
 from PyQt5.QtWidgets import (
     QFrame,
-    QGraphicsDropShadowEffect,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -42,7 +39,6 @@ from PyQt5.QtWidgets import (
 )
 
 import app_theme
-import ui_motion
 
 
 def make_sun_icon(size=16, color=None):
@@ -118,67 +114,6 @@ class ThemeToggleButton(QPushButton):
         else:
             self.setIcon(make_moon_icon())
             self.setToolTip("切换到黑夜模式")
-
-
-class GlowButton(QPushButton):
-    """主操作按钮：悬停时缓慢浮起一层强调色光晕，离开时收起。
-
-    只在第一次悬停时才创建阴影 effect，普通按钮在首屏不需要为它付出
-    任何绘制成本。光晕颜色每次绘制都读 app_theme，切主题后不会残留旧色。
-    """
-
-    def __init__(self, text="", parent=None):
-        super().__init__(text, parent)
-        self._glow = None
-        self._hover_value = 0.0
-        self._hover_anim = None
-
-    def _ensure_glow(self):
-        if self._glow is not None:
-            return
-        self._glow = QGraphicsDropShadowEffect(self)
-        self._glow.setBlurRadius(0)
-        self._glow.setOffset(0, 0)
-        self._glow.setColor(QColor(0, 0, 0, 0))
-        self.setGraphicsEffect(self._glow)
-        self._hover_anim = QVariantAnimation(self)
-        self._hover_anim.setDuration(200)
-        self._hover_anim.setEasingCurve(QEasingCurve.OutCubic)
-        self._hover_anim.valueChanged.connect(self._on_hover_value)
-
-    def _on_hover_value(self, value):
-        self._hover_value = max(0.0, min(1.0, float(value)))
-        self._apply_glow()
-
-    def _apply_glow(self):
-        if self._glow is None:
-            return
-        value = self._hover_value
-        accent = QColor(app_theme.COLOR_ACCENT)
-        accent.setAlpha(int(120 * value))
-        self._glow.setColor(accent)
-        self._glow.setBlurRadius(26 * value)
-        self._glow.setOffset(0, 5 * value)
-
-    def _animate_glow(self, target):
-        if not ui_motion.motion_enabled():
-            return
-        self._ensure_glow()
-        self._hover_anim.stop()
-        self._hover_anim.setStartValue(self._hover_value)
-        self._hover_anim.setEndValue(float(target))
-        self._hover_anim.start()
-
-    def enterEvent(self, event):
-        super().enterEvent(event)
-        self._animate_glow(1.0)
-
-    def leaveEvent(self, event):
-        super().leaveEvent(event)
-        self._animate_glow(0.0)
-
-    def refresh_theme(self):
-        self._apply_glow()
 
 
 class Card(QFrame):
@@ -265,7 +200,7 @@ class PageHeader(QWidget):
         layout.addLayout(self.actions)
 
     def add_button(self, text, callback=None, variant=None, tooltip=""):
-        button = GlowButton(text) if variant == "primary" else QPushButton(text)
+        button = QPushButton(text)
         if variant:
             button.setProperty("variant", variant)
         if tooltip:
