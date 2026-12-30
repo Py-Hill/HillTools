@@ -257,6 +257,8 @@ class PageHeader(QWidget):
         self.actions = QHBoxLayout()
         self.actions.setContentsMargins(0, 0, 0, 0)
         self.actions.setSpacing(8)
+        self._action_buttons = []
+        self._active_button = None
 
         layout.addLayout(left)
         layout.addStretch(1)
@@ -270,8 +272,28 @@ class PageHeader(QWidget):
             button.setToolTip(tooltip)
         if callback:
             button.clicked.connect(callback)
+        button.clicked.connect(
+            lambda _checked=False, target=button: self.set_active_button(target)
+        )
+        self._action_buttons.append(button)
         self.actions.addWidget(button)
         return button
+
+    def set_active_button(self, button):
+        """高亮最近一次点击的操作按钮，同一组里只保留一个高亮。"""
+        if button is self._active_button:
+            return
+        previous = self._active_button
+        self._active_button = button
+        for target, active in ((previous, False), (button, True)):
+            if target is None:
+                continue
+            target.setProperty("active", "true" if active else "false")
+            # Qt 样式表不会因为动态属性变化自动重算，必须手动摘下再套上
+            style = target.style()
+            style.unpolish(target)
+            style.polish(target)
+            target.update()
 
 
 class HintLabel(QLabel):

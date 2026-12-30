@@ -730,6 +730,31 @@ QPushButton[variant="primary"]:disabled {{
     color: {faint};
 }}
 
+/* 页头操作按钮的「最近一次点击」状态：点了哪个就亮哪个，
+   不再让第一个按钮常驻高亮，也让纯按钮操作（解密、复制等）有明确反馈。 */
+QPushButton[active="true"] {{
+    background: {accent};
+    border-color: {accent};
+    color: {accent_fg};
+    font-weight: 700;
+}}
+
+QPushButton[active="true"]:hover {{
+    background: {accent_hover};
+    border-color: {accent_hover};
+}}
+
+QPushButton[active="true"]:pressed {{
+    background: {accent_pressed};
+    border-color: {accent_pressed};
+}}
+
+QPushButton[active="true"]:disabled {{
+    background: {sidebar};
+    border-color: {border};
+    color: {faint};
+}}
+
 QPushButton[variant="danger"] {{
     background: transparent;
     border-color: {danger};

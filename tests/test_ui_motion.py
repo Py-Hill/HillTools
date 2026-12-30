@@ -12,14 +12,14 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from PyQt5.QtCore import QEvent
+from PyQt5.QtCore import QEvent, Qt
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QApplication, QGraphicsOpacityEffect, QWidget
 
 import app_config
 import ui_motion
 from tools.page_welcome import HeroEmblem, QuickToolCard
-from widgets import GlowButton
+from widgets import GlowButton, PageHeader
 
 PASS = []
 FAIL = []
@@ -131,6 +131,25 @@ wait(250)
 check_true("glow-离开后收起", button._glow is not None and button._glow.blurRadius() < 1.0,
            str(button._glow.blurRadius() if button._glow else None))
 
+# ---------- 页头按钮点击高亮 ----------
+header = PageHeader("测试", "描述")
+first_button = header.add_button("加密")
+second_button = header.add_button("解密")
+header.resize(420, 60)
+header.show()
+app.processEvents()
+check("header-初始无高亮", first_button.property("active"), None)
+QTest.mouseClick(first_button, Qt.LeftButton)
+app.processEvents()
+check("header-点击后高亮", first_button.property("active"), "true")
+check("header-未点击不高亮", second_button.property("active"), None)
+QTest.mouseClick(second_button, Qt.LeftButton)
+app.processEvents()
+check("header-高亮跟着点击转移", second_button.property("active"), "true")
+check("header-上一个取消高亮", first_button.property("active"), "false")
+header.close()
+app.processEvents()
+
 # ---------- 侧栏折叠缓动 ----------
 from main import ToolWindow
 
@@ -164,7 +183,7 @@ ui_motion.motion_enabled = original_motion_enabled
 os.environ.pop(ui_motion.REDUCE_MOTION_ENV, None)
 
 # 收尾：把窗口清掉，避免残留顶层窗口拖住进程退出
-for widget in (box, emblem, card, button):
+for widget in (box, emblem, card, button, header):
     widget.close()
 app.processEvents()
 
