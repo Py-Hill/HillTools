@@ -703,21 +703,25 @@ QPushButton:disabled {{
     background: {sidebar};
 }}
 
+/* 主操作按钮默认与普通按钮同一外观，只在悬停/按下时用强调色点亮。
+   以前常驻实心橙底，页面一打开右上角第一个按钮就像已经被点过一样，
+   用户分不清是「当前状态」还是「可点击的下一步」。 */
 QPushButton[variant="primary"] {{
-    background: {accent};
-    border-color: {accent};
-    color: {accent_fg};
-    font-weight: 700;
+    background: {panel};
+    border-color: {border};
+    color: {text};
 }}
 
 QPushButton[variant="primary"]:hover {{
-    background: {accent_hover};
-    border-color: {accent_hover};
+    background: {accent};
+    border-color: {accent};
+    color: {accent_fg};
 }}
 
 QPushButton[variant="primary"]:pressed {{
     background: {accent_pressed};
     border-color: {accent_pressed};
+    color: {accent_fg};
 }}
 
 QPushButton[variant="primary"]:disabled {{
