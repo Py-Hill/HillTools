@@ -551,7 +551,7 @@ class PlaceholderPage(QWidget):
         layout.setContentsMargins(*app_theme.PAGE_MARGIN)
         layout.setSpacing(14)
         # 存一份出来：主窗口会给「其他工具」那些页面的 header 挂右键菜单，
-        # 不看类型只看有没有这个属性。今天这一节 16 个工具都实现了碰不到，
+        # 不看类型只看有没有这个属性。今天这一节 12 个工具都实现了碰不到，
         # 但以后往这一节加个未开发的工具，标题区右键就会没反应。
         self.header = PageHeader(name, desc)
         layout.addWidget(self.header)
@@ -571,64 +571,10 @@ class PlaceholderPage(QWidget):
         layout.addWidget(card, 1)
 
 
-class CollapsibleGroup(QWidget):
-    """二级可折叠分组：一行标题（带三角指示），下面挂若干按钮。
-
-    侧栏「其他工具」下的 4 个分组用它渲染，默认折叠。
-    """
-
-    def __init__(self, title, parent=None):
-        super().__init__(parent)
-        self.title = title
-        self.expanded = False
-
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(1)
-
-        self.header = QPushButton()
-        self.header.setObjectName("SubNavHeader")
-        self.header.setCursor(Qt.PointingHandCursor)
-        self.header.setCheckable(False)
-        self.header.clicked.connect(self.toggle)
-        layout.addWidget(self.header)
-
-        self.panel = QWidget()
-        self.panel.setObjectName("SubNavPanel")
-        self.panel_layout = QVBoxLayout(self.panel)
-        self.panel_layout.setContentsMargins(0, 0, 0, 2)
-        self.panel_layout.setSpacing(1)
-        self.panel.setVisible(False)
-        layout.addWidget(self.panel)
-
-        self._refresh_header()
-
-    def _refresh_header(self):
-        arrow = "▾" if self.expanded else "▸"
-        self.header.setText(f"   {arrow}   {self.title}")
-
-    def add_button(self, button):
-        self.panel_layout.addWidget(button)
-
-    def toggle(self):
-        self.set_expanded(not self.expanded)
-
-    def set_expanded(self, expanded):
-        self.expanded = expanded
-        self.panel.setVisible(expanded)
-        self._refresh_header()
-
-    def set_button_checked_state(self, checked):
-        """分组里有按钮被选中时，标题也高亮，收起时也能看出当前在哪。"""
-        self.header.setProperty("active", "true" if checked else "false")
-        self.header.style().unpolish(self.header)
-        self.header.style().polish(self.header)
-
-
 class FlowLayout(QLayout):
     """自动折行的流式布局：一行放不下就把下一个控件挪到下一行。
 
-    「其他工具」那一节 16 个标签按 12px 字号估算总宽 1500px 上下，而内容区
+    「其他工具」那一节 12 个标签按 12px 字号估算总宽 1200px 上下，而内容区
     最窄时只有 754px —— 一行一定放不下。固定列数的 QGridLayout 会让长名字
     （curl转请求 这类）在窄窗口直接溢出，横向 QScrollArea 又要滚动才看得全，
     都不合适，所以用这个（Qt 官方的 FlowLayout 写法）。

@@ -294,24 +294,21 @@ CRYPTO_DEFAULT_KEY = "1234567890123456"
 CRYPTO_DEFAULT_IV = "1234567890123456"
 
 # ---------------- 导航结构 ----------------
-# groups 为 None 表示这一节是平铺按钮；否则是可折叠的二级分组（标题 -> 工具）
+# 所有一级分组都平铺显示工具按钮，不再有可折叠的三级分组。
 NAV_SECTIONS = [
-    {"title": "系统运维", "groups": None},
-    {"title": "开发调试", "groups": None},
-    {"title": "效率助手", "groups": None},
-    {"title": "逆向安全", "groups": None},
-    {
-        "title": "其他工具",
-        "groups": ["格式化", "转换工具", "URL工具", "文本对比"],
-    },
+    {"title": "系统运维"},
+    {"title": "开发调试"},
+    {"title": "效率助手"},
+    {"title": "逆向安全"},
+    {"title": "其他工具"},
 ]
 
-# 这一节是三级结构（一级 → 二级分组 → 工具），16 个工具来回切要反复展开分组，
+# 这一节工具最多，来回切要滚动侧栏，
 # 所以在页头右键能开一条浏览器式选项卡栏，点标签直接切。只有这一节有。
 TAB_SECTION = "其他工具"
 
 # ---------------- 工具清单 ----------------
-# section：一级归属；group：二级分组（平铺节填 None）
+# section：一级归属；group 保留字段但全部为 None（导航已全部平铺）
 # module 为 None 表示尚未开发，点击进入「开发中」占位页
 TOOL_LIST = [
     # ==================== 系统运维 ====================
@@ -461,81 +458,76 @@ TOOL_LIST = [
         "desc": "文件/字节/文本的编码判定，BOM 与结构证据交叉验证，支持目录批量",
     },
 
-    # ==================== 其他工具 · 格式化 ====================
+    # ==================== 其他工具 ====================
     {
-        "section": "其他工具", "group": "格式化",
-        "key": "c_format_json", "name": "JSON格式化", "icon": "{J}",
+        "section": "其他工具", "group": None,
+        "key": "c_format_json", "name": "JSON格式化", "icon": "🧾",
         "module": "tools.crawler_format", "cls": "FormatJsonPage",
         "desc": "格式化 / 压缩 / 转义反转义 / 从混杂文本中提取 JSON / 节点路径 / 表达式查询",
     },
     {
-        "section": "其他工具", "group": "格式化",
-        "key": "c_format_header", "name": "Header格式化", "icon": "≡",
+        "section": "其他工具", "group": None,
+        "key": "c_format_header", "name": "Header格式化", "icon": "📑",
         "module": "tools.crawler_format", "cls": "FormatHeaderPage",
         "desc": "请求头文本转 Python dict，一键生成 requests headers",
     },
     {
-        "section": "其他工具", "group": "格式化",
-        "key": "c_format_cookie", "name": "Cookie格式化", "icon": ";",
+        "section": "其他工具", "group": None,
+        "key": "c_format_cookie", "name": "Cookie格式化", "icon": "🍪",
         "module": "tools.crawler_format", "cls": "FormatCookiePage",
         "desc": "Cookie 字符串转 dict / JSON，自动去空白与去重",
     },
     {
-        "section": "其他工具", "group": "格式化",
-        "key": "c_format_js", "name": "JS格式化", "icon": "JS",
+        "section": "其他工具", "group": None,
+        "key": "c_format_js", "name": "JS格式化", "icon": "📜",
         "module": "tools.crawler_format", "cls": "FormatJsPage",
         "desc": "JavaScript 压缩代码美化，支持缩进与引号风格",
     },
     {
-        "section": "其他工具", "group": "格式化",
-        "key": "c_format_html", "name": "HTML格式化", "icon": "</>",
+        "section": "其他工具", "group": None,
+        "key": "c_format_html", "name": "HTML格式化", "icon": "🧱",
         "module": "tools.crawler_format", "cls": "FormatHtmlPage",
         "desc": "HTML 缩进美化，可选是否保留空行",
     },
     {
-        "section": "其他工具", "group": "格式化",
-        "key": "c_render_html", "name": "HTML渲染", "icon": "🌐",
+        "section": "其他工具", "group": None,
+        "key": "c_render_html", "name": "HTML渲染", "icon": "📰",
         "module": "tools.crawler_format", "cls": "RenderHtmlPage",
         "desc": "内置浏览器实时预览 HTML 效果，支持源码与视图切换",
     },
-
-    # ==================== 其他工具 · 转换工具 ====================
     {
-        "section": "其他工具", "group": "转换工具",
-        "key": "c_curl2requests", "name": "curl转请求", "icon": "→",
+        "section": "其他工具", "group": None,
+        "key": "c_curl2requests", "name": "curl转请求", "icon": "📡",
         "module": "tools.crawler_convert", "cls": "Curl2RequestsPage",
         "desc": "curl 命令转 Python / Java / Go / PHP / C++ 请求代码",
     },
-    # ==================== 其他工具 · URL工具 ====================
     {
-        "section": "其他工具", "group": "URL工具",
-        "key": "c_url_params", "name": "url参数提取", "icon": "?",
+        "section": "其他工具", "group": None,
+        "key": "c_url_params", "name": "url参数提取", "icon": "🔎",
         "module": "tools.crawler_url", "cls": "UrlParamsPage",
         "desc": "拆解 URL 的协议/域名/路径/查询参数，参数以表格呈现",
     },
     {
-        "section": "其他工具", "group": "URL工具",
-        "key": "c_quote_url", "name": "url编码", "icon": "%",
+        "section": "其他工具", "group": None,
+        "key": "c_quote_url", "name": "url编码", "icon": "📤",
         "module": "tools.crawler_url", "cls": "QuoteUrlPage",
         "desc": "URL 编码，可指定 ASCII 安全字符是否一并编码",
     },
     {
-        "section": "其他工具", "group": "URL工具",
-        "key": "c_unquote_url", "name": "url解码", "icon": "%",
+        "section": "其他工具", "group": None,
+        "key": "c_unquote_url", "name": "url解码", "icon": "📥",
         "module": "tools.crawler_url", "cls": "UnquoteUrlPage",
         "desc": "URL 解码，自动处理 + 号与多层编码",
     },
-
-    # ==================== 其他工具 · 文本对比 ====================
     {
-        "section": "其他工具", "group": "文本对比",
-        "key": "c_json_diff", "name": "JSON对比", "icon": "⇄",
+        "section": "其他工具", "group": None,
+        "key": "c_json_diff", "name": "JSON对比", "icon": "🆚",
         "module": "tools.crawler_compare", "cls": "JsonDiffPage",
         "desc": "逐节点比对两侧 JSON，列出差异路径与两侧取值",
     },
     {
-        "section": "其他工具", "group": "文本对比",
-        "key": "c_text_diff", "name": "文本对比", "icon": "⇄",
+        "section": "其他工具", "group": None,
+        "key": "c_text_diff", "name": "文本对比", "icon": "🔀",
         "module": "tools.crawler_compare", "cls": "TextDiffPage",
         "desc": "逐行差异比对，新增/删除/修改分别高亮",
     },

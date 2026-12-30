@@ -44,7 +44,6 @@ from app_utils import SingleInstance, now_text
 from hotkey import HotkeyManager
 from splash import SplashWindow
 from widgets import (
-    CollapsibleGroup,
     PlaceholderPage,
     TabBar,
     ThemeToggleButton,
@@ -87,7 +86,7 @@ class BaseWindow(QWidget):
         self.setObjectName("Root")
         self.setWindowIcon(app_theme.make_app_icon())
         self.nav_buttons = []        # [(button, tool), ...]，顺序与页面堆叠一致
-        self.nav_groups = {}         # (section, group) -> CollapsibleGroup
+        self.nav_groups = {}         # 折叠分组已移除，保留空字典兼容旧调用方
         self.nav_group = QButtonGroup(self)
         self.nav_group.setExclusive(True)
         self.stack = QStackedWidget()
@@ -316,8 +315,6 @@ class BaseWindow(QWidget):
             self.nav_group.setExclusive(False)
             checked.setChecked(False)
             self.nav_group.setExclusive(True)
-        for group in self.nav_groups.values():
-            group.set_button_checked_state(False)
         self.stack.setCurrentIndex(self.welcome_index())
         self.welcome.on_show()
         self._refresh_tab_bar()
@@ -391,7 +388,6 @@ class BaseWindow(QWidget):
             if one["key"] == tool["key"]:
                 button.setChecked(True)
                 break
-        self._highlight_group(tool)
         self.note_tool_used(tool)
         self._refresh_tab_bar()
         self.status.showMessage(
@@ -619,14 +615,6 @@ class BaseWindow(QWidget):
             self.tabs.append(tab)
         self._activate_page(tab["page"], tool)
 
-    def _highlight_group(self, tool):
-        """让所属折叠分组标题高亮，并自动展开当前工具所在分组。"""
-        for key, group in self.nav_groups.items():
-            is_current = key[1] == tool["group"]
-            group.set_button_checked_state(is_current)
-            if is_current:
-                group.set_expanded(True)
-
     def _pause_page(self, page):
         """停掉页面的轮询。占位控件没有这些属性，自然会被跳过。"""
         if page is None:
@@ -841,7 +829,6 @@ class ToolWindow(BaseWindow):
         holder_layout.setSpacing(2)
 
         self.nav_buttons = []       # [(button, tool), ...]，顺序与页面堆叠一致
-        self.nav_groups = {}        # (section, group) -> CollapsibleGroup
         for section in app_config.NAV_SECTIONS:
             tools = [t for t in app_config.TOOL_LIST if t["section"] == section["title"]]
             if not tools:
@@ -850,19 +837,8 @@ class ToolWindow(BaseWindow):
             section_label.setObjectName("NavGroup")
             holder_layout.addWidget(section_label)
 
-            if section["groups"] is None:
-                for tool in tools:
-                    holder_layout.addWidget(self._make_nav_button(tool, parent_group=None))
-            else:
-                for group_title in section["groups"]:
-                    group_tools = [t for t in tools if t["group"] == group_title]
-                    if not group_tools:
-                        continue
-                    group = CollapsibleGroup(group_title, self)
-                    for tool in group_tools:
-                        group.add_button(self._make_nav_button(tool, parent_group=group))
-                    holder_layout.addWidget(group)
-                    self.nav_groups[(section["title"], group_title)] = group
+            for tool in tools:
+                holder_layout.addWidget(self._make_nav_button(tool))
 
         holder_layout.addStretch(1)
         scroll.setWidget(holder)
@@ -891,17 +867,11 @@ class ToolWindow(BaseWindow):
         self.logo_button = logo     # 测试里要用它验证「点 logo 回首页」
         return logo
 
-    def _make_nav_button(self, tool, parent_group):
-        """parent_group 为 None 时是一级按钮，否则是折叠分组里的三级按钮。"""
-        if parent_group is None:
-            label = f"  {tool['icon']}   {tool['name']}"
-            object_name = "NavBtn"
-        else:
-            label = f"{tool['icon']}  {tool['name']}"
-            object_name = "SubNavBtn"
-
+    def _make_nav_button(self, tool):
+        """侧栏工具按钮：所有一级分组都是平铺的二级按钮。"""
+        label = f"  {tool['icon']}   {tool['name']}"
         button = QPushButton(label)
-        button.setObjectName(object_name)
+        button.setObjectName("NavBtn")
         button.setCheckable(True)
         button.setCursor(Qt.PointingHandCursor)
         tooltip = tool["desc"] if tool["module"] else f"{tool['desc']}（开发中）"

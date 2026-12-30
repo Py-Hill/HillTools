@@ -346,65 +346,6 @@ QLabel#SidebarFooter {{
     padding: 10px 12px;
 }}
 
-/* 二级折叠分组标题 */
-QPushButton#SubNavHeader {{
-    background: transparent;
-    border: none;
-    border-radius: 8px;
-    color: {dim};
-    text-align: left;
-    padding: 8px 12px;
-    font-size: 13px;
-    font-weight: 600;
-}}
-
-QPushButton#SubNavHeader:hover {{
-    background: {panel_hover};
-    color: {text};
-}}
-
-QPushButton#SubNavHeader[active="true"] {{
-    color: {accent};
-}}
-
-/* 三级工具按钮：比一级按钮更内缩，弱化层级 */
-QPushButton#SubNavBtn {{
-    background: transparent;
-    border: none;
-    border-left: 3px solid transparent;
-    border-radius: 7px;
-    color: {dim};
-    text-align: left;
-    padding: 6px 10px 6px 26px;
-    font-size: 12px;
-}}
-
-QPushButton#SubNavBtn:hover {{
-    background: {panel_hover};
-    color: {text};
-}}
-
-QPushButton#SubNavBtn:checked {{
-    background: {accent_dim};
-    color: {text};
-    border-left: 3px solid {accent};
-    font-weight: 600;
-}}
-
-QPushButton#SubNavBtn:focus {{
-    background: {panel_hover};
-    color: {text};
-}}
-
-QPushButton#SubNavBtn:checked:focus {{
-    background: {accent_dim};
-    color: {text};
-}}
-
-QWidget#SubNavPanel {{
-    background: transparent;
-}}
-
 /* 工具页通用：等宽输入/输出区 */
 QPlainTextEdit {{
     background: {window};
