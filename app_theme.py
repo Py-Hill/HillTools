@@ -11,7 +11,7 @@
 """
 
 from PyQt5.QtCore import Qt, QRectF
-from PyQt5.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPixmap
+from PyQt5.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPalette, QPixmap
 
 # ---------------- 主题 ----------------
 THEME_DARK = "dark"
@@ -223,8 +223,40 @@ def load_color(percent):
     return COLOR_SUCCESS
 
 
+def build_base_style_sheet():
+    """与主题无关的基础字体规则。
+
+    应用级样式表只设这一份、永不重设；颜色相关的样式按窗口区域
+    （侧栏、状态栏、当前页面）局部套用，切主题时不必重刷全部页面。
+    """
+    return """
+* {{
+    font-family: {font};
+    font-size: 13px;
+    outline: none;
+}}
+""".format(font=FONT_FAMILY)
+
+
+def build_palette():
+    """给没有局部样式表的顶层弹窗 / 提示框用的调色板。"""
+    palette = QPalette()
+    palette.setColor(QPalette.Window, QColor(COLOR_WINDOW))
+    palette.setColor(QPalette.WindowText, QColor(COLOR_TEXT))
+    palette.setColor(QPalette.Base, QColor(COLOR_PANEL))
+    palette.setColor(QPalette.AlternateBase, QColor(COLOR_SIDEBAR))
+    palette.setColor(QPalette.Text, QColor(COLOR_TEXT))
+    palette.setColor(QPalette.Button, QColor(COLOR_PANEL))
+    palette.setColor(QPalette.ButtonText, QColor(COLOR_TEXT))
+    palette.setColor(QPalette.Highlight, QColor(COLOR_ACCENT_DIM))
+    palette.setColor(QPalette.HighlightedText, QColor(COLOR_TEXT))
+    palette.setColor(QPalette.ToolTipBase, QColor(COLOR_PANEL))
+    palette.setColor(QPalette.ToolTipText, QColor(COLOR_TEXT))
+    return palette
+
+
 def build_style_sheet():
-    """按当前主题拼样式表。切主题时重新调用，赋值给 QApplication。"""
+    """按当前主题拼样式表。切主题时重新调用，赋值给需要换肤的容器。"""
     return """
 * {{
     font-family: {font};

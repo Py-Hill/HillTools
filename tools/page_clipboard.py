@@ -10,8 +10,8 @@ app_config.CLIPBOARD_POLL_MS）。轮询是常驻的 —— 由主窗口在启�
 
 import ctypes
 
-from PyQt5.QtCore import Qt, QTimer
-from PyQt5.QtGui import QPixmap
+from PyQt5.QtCore import QSize, Qt, QTimer
+from PyQt5.QtGui import QColor, QIcon, QPixmap
 from PyQt5.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -181,16 +181,20 @@ class ClipboardPage(QWidget):
         title.setObjectName("SectionTitle")
         card.body.addWidget(title)
 
-        self.table = QTableWidget(0, 6)
-        self.table.setHorizontalHeaderLabels(["", "内容", "类型", "大小", "时间", "操作"])
+        self.table = QTableWidget(0, 7)
+        self.table.setHorizontalHeaderLabels(
+            ["", "内容", "类型", "大小", "时间", "复制", "固定"])
         self.table.verticalHeader().setVisible(False)
         self.table.setAlternatingRowColors(True)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.table.setShowGrid(False)
+        self.table.setIconSize(
+            QSize(app_config.CLIPBOARD_THUMB_SIZE, app_config.CLIPBOARD_THUMB_SIZE))
         self.table.setContextMenuPolicy(Qt.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self.show_menu)
-        self.table.itemDoubleClicked.connect(lambda _: self.copy_selected())
+        self.table.cellClicked.connect(self._on_cell_clicked)
+        self.table.itemDoubleClicked.connect(self._on_cell_double_clicked)
 
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(0, QHeaderView.Fixed)   # 缩略图
@@ -199,12 +203,14 @@ class ClipboardPage(QWidget):
         header.setSectionResizeMode(3, QHeaderView.Fixed)
         header.setSectionResizeMode(4, QHeaderView.Fixed)
         header.setSectionResizeMode(5, QHeaderView.Fixed)
+        header.setSectionResizeMode(6, QHeaderView.Fixed)
         thumb = app_config.CLIPBOARD_THUMB_SIZE + 12
         self.table.setColumnWidth(0, thumb)
         self.table.setColumnWidth(2, 70)
         self.table.setColumnWidth(3, 90)
         self.table.setColumnWidth(4, 100)
-        self.table.setColumnWidth(5, 104)
+        self.table.setColumnWidth(5, 58)
+        self.table.setColumnWidth(6, 48)
         self.table.verticalHeader().setDefaultSectionSize(
             app_config.CLIPBOARD_THUMB_SIZE + 10)
         card.body.addWidget(self.table, 1)
@@ -329,8 +335,30 @@ class ClipboardPage(QWidget):
         self.dirty = False
 
     def _fill_row(self, row, item):
-        # 第 0 列：图片显示缩略图，文本显示类型图标
-        self.table.setCellWidget(row, 0, self._make_thumb(item))
+        # 第 0 列：图片用表格图标显示缩略图，文本用字符占位。
+        # 用 QTableWidgetItem 而不是 setCellWidget：500 行 × 每行 4 个
+        # 子控件会让切主题时全量重刷样式表卡住将近半秒。
+        thumb_item = QTableWidgetItem()
+        thumb_item.setTextAlignment(Qt.AlignCenter)
+        if item.kind == "image":
+            pixmap = self.thumb_cache.get(item.image_path)
+            if pixmap is None:
+                loaded = QPixmap(item.image_path)
+                if loaded.isNull():
+                    thumb_item.setText("✕")
+                    thumb_item.setToolTip("图片文件已不存在")
+                else:
+                    size = app_config.CLIPBOARD_THUMB_SIZE
+                    pixmap = loaded.scaled(size, size, Qt.KeepAspectRatio,
+                                           Qt.SmoothTransformation)
+                    self.thumb_cache[item.image_path] = pixmap
+            if pixmap is not None:
+                thumb_item.setIcon(QIcon(pixmap))
+                thumb_item.setToolTip(f"点击查看大图　{item.width}×{item.height}")
+        else:
+            thumb_item.setText("📄")
+            thumb_item.setForeground(QColor(app_theme.COLOR_TEXT_DIM))
+        self.table.setItem(row, 0, thumb_item)
 
         prefix = "📌 " if item.pinned else ""
         self.table.setItem(row, 1, make_item(
@@ -351,69 +379,60 @@ class ClipboardPage(QWidget):
         self.table.setItem(row, 4, make_item(
             human_ago(item.created), sort_value=item.created,
             color=app_theme.COLOR_TEXT_DIM, align=Qt.AlignCenter))
-        # 第 5 列：复制按钮 + 固定星标，不用右键也能完成最常用的两个动作
-        self.table.setCellWidget(row, 5, self._make_actions(row, item))
+        self.table.setItem(row, 5, make_item(
+            "复制", sort_value="", color=app_theme.COLOR_ACCENT,
+            tooltip="复制到剪贴板" if item.kind == "image" else "复制这段文本",
+            align=Qt.AlignCenter))
+        self.table.setItem(row, 6, make_item(
+            "★" if item.pinned else "☆", sort_value="",
+            color=app_theme.COLOR_WARN if item.pinned else app_theme.COLOR_TEXT_DIM,
+            tooltip="取消固定" if item.pinned else "固定到顶部",
+            align=Qt.AlignCenter))
 
-    def _make_thumb(self, item):
-        """缩略图单元格。图片缩放后缓存，避免每次重绘都读盘。"""
-        holder = QWidget()
-        layout = QHBoxLayout(holder)
-        layout.setContentsMargins(6, 2, 2, 2)
-        label = QLabel()
-        label.setAlignment(Qt.AlignCenter)
+    def _on_cell_clicked(self, row, column):
+        if row < 0 or row >= len(self.rows):
+            return
+        item = self.rows[row]
+        if column == 0 and item.kind == "image":
+            self.preview_image(item)
+        elif column == 5:
+            self.copy_item(item)
+        elif column == 6:
+            self.toggle_pin_item(item)
 
-        if item.kind == "image":
-            pixmap = self.thumb_cache.get(item.image_path)
-            if pixmap is None:
-                loaded = QPixmap(item.image_path)
-                if loaded.isNull():
-                    label.setText("✕")
-                    label.setToolTip("图片文件已不存在")
-                    layout.addWidget(label)
-                    return holder
-                size = app_config.CLIPBOARD_THUMB_SIZE
-                pixmap = loaded.scaled(size, size, Qt.KeepAspectRatio,
-                                       Qt.SmoothTransformation)
-                self.thumb_cache[item.image_path] = pixmap
-            label.setPixmap(pixmap)
-            label.setToolTip(f"点击查看大图　{item.width}×{item.height}")
-            label.setCursor(Qt.PointingHandCursor)
-            label.mousePressEvent = lambda event, it=item: self.preview_image(it)
-        else:
-            label.setText("📄")
-            label.setStyleSheet(
-                f"color:{app_theme.COLOR_TEXT_DIM}; font-size:18px;")
-        layout.addWidget(label)
-        return holder
+    def _on_cell_double_clicked(self, row, column):
+        if column in (0, 5, 6):
+            return
+        self.copy_selected()
 
-    def _make_actions(self, row, item):
-        """行内操作：复制按钮 + 固定星标。"""
-        holder = QWidget()
-        layout = QHBoxLayout(holder)
-        layout.setContentsMargins(2, 2, 6, 2)
-        layout.setSpacing(4)
-
-        copy_button = QPushButton("复制")
-        copy_button.setObjectName("Chip")
-        copy_button.setCursor(Qt.PointingHandCursor)
-        copy_button.setFixedHeight(24)
-        copy_button.setToolTip("复制到剪贴板" if item.kind == "image"
-                               else "复制这段文本")
-        copy_button.clicked.connect(lambda _=False, it=item: self.copy_item(it))
-        layout.addWidget(copy_button)
-
-        pin_button = QPushButton("★" if item.pinned else "☆")
-        pin_button.setObjectName("Chip")
-        pin_button.setCursor(Qt.PointingHandCursor)
-        pin_button.setFixedSize(28, 24)
-        pin_button.setToolTip("取消固定" if item.pinned else "固定到顶部")
-        pin_button.setStyleSheet(
-            f"color:{app_theme.COLOR_WARN if item.pinned else app_theme.COLOR_TEXT_DIM};"
-            " padding:0;"
-        )
-        pin_button.clicked.connect(lambda _=False, it=item: self.toggle_pin_item(it))
-        layout.addWidget(pin_button)
-        return holder
+    def refresh_theme(self):
+        """表格项颜色是写进 QTableWidgetItem 的，QSS 换肤管不到，需要重上色。"""
+        for row, item in enumerate(self.rows):
+            if row >= self.table.rowCount():
+                break
+            thumb = self.table.item(row, 0)
+            if thumb is not None and item.kind != "image":
+                thumb.setForeground(QColor(app_theme.COLOR_TEXT_DIM))
+            content = self.table.item(row, 1)
+            if content is not None:
+                content.setForeground(QColor(
+                    app_theme.COLOR_ACCENT if item.pinned else app_theme.COLOR_TEXT))
+            kind = self.table.item(row, 2)
+            if kind is not None:
+                kind.setForeground(QColor(
+                    app_theme.COLOR_JSON_STRING if item.kind == "text"
+                    else app_theme.COLOR_JSON_BOOL))
+            for col in (3, 4):
+                cell = self.table.item(row, col)
+                if cell is not None:
+                    cell.setForeground(QColor(app_theme.COLOR_TEXT_DIM))
+            copy_cell = self.table.item(row, 5)
+            if copy_cell is not None:
+                copy_cell.setForeground(QColor(app_theme.COLOR_ACCENT))
+            pin_cell = self.table.item(row, 6)
+            if pin_cell is not None:
+                pin_cell.setForeground(QColor(
+                    app_theme.COLOR_WARN if item.pinned else app_theme.COLOR_TEXT_DIM))
 
     def preview_image(self, item):
         """点缩略图弹大图预览。"""

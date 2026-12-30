@@ -16,6 +16,7 @@ if getattr(sys, "frozen", False):
     sys.path.insert(0, sys._MEIPASS)
 
 from PyQt5.QtCore import QEasingCurve, QElapsedTimer, QPropertyAnimation, Qt, QTimer
+from PyQt5.QtGui import QColor, QPainter
 from PyQt5.QtWidgets import (
     QApplication,
     QButtonGroup,
@@ -141,38 +142,65 @@ class BaseWindow(QWidget):
         right.addWidget(self.stack, 1)
         right.addWidget(self.status)
         root.addLayout(right, 1)
+        self._apply_window_theme()
+
+    def paintEvent(self, event):
+        # 根窗口背景不再交给全局 QSS：给整窗 setStyleSheet 会连带重刷
+        # 堆栈里所有已加载页面，切主题时卡顿的主要来源。
+        painter = QPainter(self)
+        painter.fillRect(self.rect(), QColor(app_theme.COLOR_WINDOW))
+        painter.end()
+
+    def _apply_window_theme(self):
+        """只给常驻区域换肤：侧栏、状态栏、标签栏都很小，切换代价可忽略。"""
+        css = app_theme.build_style_sheet()
+        for widget in (
+            getattr(self, "sidebar", None),
+            getattr(self, "sidebar_toggle", None),
+            getattr(self, "status", None),
+            getattr(self, "tab_bar", None),
+        ):
+            if widget is not None:
+                widget.setStyleSheet(css)
+        app = QApplication.instance()
+        if app is not None:
+            app.setPalette(app_theme.build_palette())
+        self.update()
+
+    def _style_page(self, page):
+        """给单个页面套用当前主题，并触发页面自己的重绘钩子。"""
+        page.setStyleSheet(app_theme.build_style_sheet())
+        if hasattr(page, "refresh_theme"):
+            page.refresh_theme()
+        if hasattr(page, "on_theme_changed"):
+            page.on_theme_changed()
+        refresh_descendants(page)
+        page._hilltools_theme = app_theme.current_theme()
+
+    def _ensure_page_theme(self, page):
+        """页面可见时才补上当前主题；藏在后面的页面等切过去再刷新。"""
+        if page is None:
+            return
+        if getattr(page, "_hilltools_theme", None) == app_theme.current_theme():
+            return
+        self._style_page(page)
 
     def toggle_theme(self):
         """切换深色 / 浅色主题。
 
-        换主题要做的三件事，缺一不可：
-          1. 重新生成并应用样式表（QSS 里的颜色是拼出来的，不会自己更新）
-          2. 刷新那些「记住颜色的控件」—— 用 QPalette/画笔一次性设过色的，
-             不会自己重读常量，得由页面主动响应
-          3. 让所有控件重绘
+        只重刷常驻区域和当前可见页面，其余已加载页面标记为待刷新，
+        切到它们时由 _ensure_page_theme 补上，避免每次切主题重刷几千个控件。
         """
         app_theme.toggle_theme()
         self.apply_theme_to_app()
-
-        # 页面若实现了 on_theme_changed，通知它重新上色（例如语法高亮、
-        # 自绘控件、已经 setForeground 过的表格单元格）
-        for index in range(self.stack.count()):
-            page = self.stack.widget(index)
-            if hasattr(page, "refresh_theme"):
-                page.refresh_theme()
-            if hasattr(page, "on_theme_changed"):
-                page.on_theme_changed()
-            refresh_descendants(page)
-
         self.theme_button.refresh()
         ui_motion.pulse(self.theme_button)
         mode = "白天" if app_theme.current_theme() == app_theme.THEME_LIGHT else "黑夜"
         self.status.showMessage(f"已切换到{mode}模式   ·   {now_text()}")
 
     def apply_theme_to_app(self):
-        app = QApplication.instance()
-        if app is not None:
-            app.setStyleSheet(app_theme.build_style_sheet())
+        self._apply_window_theme()
+        self._ensure_page_theme(self.stack.currentWidget())
 
     # ---------------- 常驻后台工具 ----------------
     def start_background_tools(self):
@@ -294,6 +322,7 @@ class BaseWindow(QWidget):
         self.welcome.open_tool.connect(self.open_tool)
         self.welcome.status_changed.connect(self.status.showMessage)
         self.stack.addWidget(self.welcome)
+        self._ensure_page_theme(self.welcome)
         return self.welcome_index()
 
     def welcome_index(self):
@@ -310,6 +339,7 @@ class BaseWindow(QWidget):
         if self.welcome is None:
             return
         self._pause_page(self.stack.currentWidget())
+        self._ensure_page_theme(self.welcome)
         checked = self.nav_group.checkedButton()
         if checked is not None:
             self.nav_group.setExclusive(False)
@@ -380,6 +410,7 @@ class BaseWindow(QWidget):
         page 了，但 on_show() 一次都还没调过。
         """
         self._pause_page(self.stack.currentWidget())
+        self._ensure_page_theme(page)
         self.stack.setCurrentWidget(page)
         # 页面只有可见时才轮询，避免后台页面空转抢线程
         if hasattr(page, "on_show"):
@@ -702,6 +733,7 @@ class ToolWindow(BaseWindow):
         if tool is None:
             return
         menu = QMenu(self)
+        menu.setStyleSheet(app_theme.build_style_sheet())
         menu.setToolTipsVisible(True)
         menu.addAction("新建标签（复制当前内容）",
                        lambda: self._new_tab(page, tool))
@@ -896,6 +928,7 @@ class ToolWindow(BaseWindow):
             return
 
         menu = QMenu(self)
+        menu.setStyleSheet(app_theme.build_style_sheet())
         menu.setToolTipsVisible(True)
         action = menu.addAction("新建当前窗口")
         action.setToolTip("在独立的小窗口里打开「%s」" % tool["name"])
@@ -1235,7 +1268,8 @@ def main():
     QApplication.setAttribute(Qt.AA_ShareOpenGLContexts, True)
 
     app = QApplication(sys.argv)
-    app.setStyleSheet(app_theme.build_style_sheet())
+    app.setStyleSheet(app_theme.build_base_style_sheet())
+    app.setPalette(app_theme.build_palette())
     app.setApplicationName(app_config.APP_NAME)
 
     launcher = Launcher(app, tool=tool)

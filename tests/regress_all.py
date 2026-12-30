@@ -420,9 +420,9 @@ def check_theme_switch(window, app):
     results.append(("主题: 常量已换成浅色值",
                     app_theme.COLOR_WINDOW, light_window))
     results.append(("主题: 样式表已换成浅色",
-                    light_window in app.styleSheet(), True))
+                    light_window in window.sidebar.styleSheet(), True))
     results.append(("主题: 样式表里没有残留的深色",
-                    dark_window not in app.styleSheet(), True))
+                    dark_window not in window.sidebar.styleSheet(), True))
     results.append(("主题: 按钮提示变成回切黑夜",
                     "黑夜" in window.theme_button.toolTip(), True))
 
