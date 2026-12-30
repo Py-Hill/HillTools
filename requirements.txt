@@ -1,20 +1,20 @@
-# 依赖清单（Python 3.12）
+# Runtime dependency lockfile (Python 3.12)
 #
-# 几个包的版本是被 3.12 推着升上来的 —— 旧版本没有 cp312 的 wheel：
-#   psutil 5.9  只有到 cp311 的 wheel，3.12 下要现场源码编译且编译失败
-#   pywin32 305 同上，且它没有 cp312 标签
-#   pyqt5-sip / pyinstaller / zxing-cpp / pillow 同理
-# PyQt5 本体保持 5.15.10 不变（它本身有 cp312 wheel，不用动）。
+# Several packages were bumped because 3.12 requires cp312 wheels:
+#   psutil 5.9 only ships up to cp311, so 3.12 would build from source and fail
+#   pywin32 305 likewise has no cp312 tag
+#   pyqt5-sip / pyinstaller / zxing-cpp / pillow for the same reason
+# PyQt5 itself stays at 5.15.10 (it has a cp312 wheel, no change needed).
 altgraph==0.17.5
 beautifulsoup4==4.15.0
-# 证书与密钥工具：X509 解析、链校验、自签证书生成
+# Certificate and key tooling: X509 parsing, chain validation, self-signed certs
 cryptography==50.0.1
-# 编码嗅探：统计模型候选（比 chardet 对新版语言更准，且纯 Python）
+# Encoding detection: statistical model candidates (more accurate than chardet, pure Python)
 charset-normalizer==3.5.1
 editorconfig==0.17.0
-# Frida 脚本管理：设备/进程枚举与真实注入
-# 注意 17 起 API 有破坏性变更（Module 静态方法改成实例方法，
-# 注入前的静态检查 tools/frida_core.py:script_check 里已按 17 的写法适配）
+# Frida script manager: device/process enumeration and real injection
+# Note: API has breaking changes since 17 (Module static methods became instance
+# methods); the static check tools/frida_core.py:script_check already targets 17.
 frida==17.18.0
 gmssl==3.2.2
 importlib-metadata==8.5.0
@@ -30,10 +30,10 @@ pyinstaller-hooks-contrib==2026.7
 pyqt5==5.15.10
 pyqt5-qt5==5.15.2
 pyqt5-sip==12.19.0
-# HTML渲染页的内置浏览器。版本要跟 PyQt5 5.15.10 / qt5 5.15.2 对齐。
-# 注意：它要求 QApplication 创建之前设好 AA_ShareOpenGLContexts
-# （见 main.py 的说明），漏了的话惰性 import 会抛 ImportError 而不是
-# ModuleNotFoundError，页面会一直显示「未安装 QtWebEngine」。
+# Built-in browser for HTML render pages. Version must match PyQt5 5.15.10 / qt5 5.15.2.
+# Note: it requires AA_ShareOpenGLContexts before QApplication is created
+# (see main.py); otherwise lazy imports raise ImportError instead of
+# ModuleNotFoundError and the page stays on "QtWebEngine not installed".
 pyqtwebengine==5.15.7
 pyqtwebengine-qt5==5.15.2
 pywin32==312

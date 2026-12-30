@@ -223,7 +223,7 @@ JSON 格式化、加解密、编码嗅探等无共享状态的工具可以随意
 .\venv\Scripts\python.exe tests\test_theme_contrast.py
 .\venv\Scripts\python.exe tests\test_cli.py
 
-:: 可选静态检查（使用 uv；也可在安装 requirements-dev.txt 后直接运行 ruff check .）
+:: 可选静态检查（使用 uv；也可 pip install ruff 后直接运行 ruff check .）
 uv tool run ruff check .
 ```
 
@@ -281,7 +281,6 @@ HillTools/
 ├─ build.bat               PyInstaller 打包脚本
 ├─ ruff.toml               静态检查配置
 ├─ requirements.txt        固定版本运行时依赖
-└─ requirements-dev.txt    开发期静态检查工具
 ```
 
 ## 参与贡献

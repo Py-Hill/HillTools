@@ -117,7 +117,7 @@ py -3.12 -m venv venv
 ### 静态检查
 
 ```bat
-:: 已安装 Ruff 时（见 requirements-dev.txt）
+:: 已安装 Ruff 时（pip install ruff）
 .\venv\Scripts\python.exe -m ruff check .
 :: 或通过 uv 临时运行
 uv tool run ruff check .
