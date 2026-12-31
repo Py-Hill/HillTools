@@ -15,7 +15,7 @@ import traceback
 if getattr(sys, "frozen", False):
     sys.path.insert(0, sys._MEIPASS)
 
-from PyQt5.QtCore import QEasingCurve, QElapsedTimer, QPropertyAnimation, Qt, QTimer
+from PyQt5.QtCore import QEasingCurve, QElapsedTimer, QEvent, QPropertyAnimation, Qt, QTimer
 from PyQt5.QtGui import QColor, QPainter
 from PyQt5.QtWidgets import (
     QApplication,
@@ -118,6 +118,8 @@ class BaseWindow(QWidget):
         root.setSpacing(0)
         self.sidebar = None
         self.sidebar_collapsed = False
+        self._sidebar_overlay = None
+        self._sidebar_frozen_page = None
         if with_sidebar:
             self.sidebar = self._build_sidebar()
             root.addWidget(self.sidebar)
@@ -780,6 +782,61 @@ class ToolWindow(BaseWindow):
         self._sidebar_anim = None
         return self.sidebar_toggle
 
+    def eventFilter(self, obj, event):
+        # 侧栏动画期间用截图覆盖内容区；内容区尺寸每帧都在变，同步缩放覆盖层
+        if obj is self.stack and event.type() == QEvent.Resize:
+            overlay = self._sidebar_overlay
+            if overlay is not None:
+                overlay.setGeometry(self.stack.rect())
+        return super().eventFilter(obj, event)
+
+    def _begin_sidebar_overlay(self):
+        """动画期间给内容区盖一层当前页面截图。
+
+        每帧重排/重绘内容区（尤其是带几千个节点的 JSON 树）是展开侧栏
+        卡顿的来源；截一张图盖住，动画只做缩放，结束后再一次性重绘。
+        """
+        self._end_sidebar_overlay()
+        if not self.stack.isVisible() or self.stack.width() <= 0:
+            return
+        pixmap = self.stack.grab()
+        if pixmap.isNull():
+            return
+        page = self.stack.currentWidget()
+        if page is not None:
+            page.setUpdatesEnabled(False)
+            page.hide()
+            self._sidebar_frozen_page = page
+        overlay = QLabel(self.stack)
+        overlay.setPixmap(pixmap)
+        overlay.setScaledContents(True)
+        overlay.setGeometry(self.stack.rect())
+        overlay.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+        overlay.setFocusPolicy(Qt.NoFocus)
+        overlay.show()
+        overlay.raise_()
+        self._sidebar_overlay = overlay
+        self.stack.installEventFilter(self)
+
+    def _end_sidebar_overlay(self):
+        overlay = self._sidebar_overlay
+        self._sidebar_overlay = None
+        if overlay is not None:
+            overlay.hide()
+            overlay.setParent(None)
+            overlay.deleteLater()
+        page = self._sidebar_frozen_page
+        self._sidebar_frozen_page = None
+        if page is not None:
+            try:
+                page.show()
+                page.setUpdatesEnabled(True)
+                page.update()
+            except RuntimeError:
+                pass
+        if hasattr(self, "stack") and self.stack is not None:
+            self.stack.removeEventFilter(self)
+
     def toggle_sidebar(self):
         """折叠 / 展开侧栏，宽度用一个短缓动过渡。省下的宽度全给内容区。"""
         self.sidebar_collapsed = not self.sidebar_collapsed
@@ -794,8 +851,10 @@ class ToolWindow(BaseWindow):
             except RuntimeError:
                 pass
             self._sidebar_anim = None
+            self._end_sidebar_overlay()
 
         if not ui_motion.motion_enabled():
+            self._end_sidebar_overlay()
             self.sidebar.setFixedWidth(app_config.SIDEBAR_WIDTH)
             self.sidebar.setVisible(not self.sidebar_collapsed)
             return
@@ -809,6 +868,7 @@ class ToolWindow(BaseWindow):
             self.sidebar.setMaximumWidth(current)
             self.sidebar.setVisible(True)
 
+        self._begin_sidebar_overlay()
         animate = QPropertyAnimation(self.sidebar, b"maximumWidth", self)
         animate.setDuration(190)
         animate.setStartValue(current)
@@ -828,6 +888,7 @@ class ToolWindow(BaseWindow):
         self.sidebar.setVisible(False)
         self.sidebar.setFixedWidth(app_config.SIDEBAR_WIDTH)
         self._sidebar_anim = None
+        self._end_sidebar_overlay()
 
     def _finish_sidebar_expand(self):
         if self.sidebar_collapsed:
@@ -835,6 +896,7 @@ class ToolWindow(BaseWindow):
         self.sidebar.setVisible(True)
         self.sidebar.setFixedWidth(app_config.SIDEBAR_WIDTH)
         self._sidebar_anim = None
+        self._end_sidebar_overlay()
 
     def _build_sidebar(self):
         sidebar = QWidget()
